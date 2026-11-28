@@ -1,0 +1,29 @@
+{
+  "kamera": {
+    "cihaz_indeksi": 0,
+    "genislik": 640,
+    "yukseklik": 360,
+    "cizim_goster": true
+  },
+  "el_takibi": {
+    "max_el_sayisi": 1,
+    "model_karmasikligi": 0,
+    "min_tespit_guveni": 0.6,
+    "min_takip_guveni": 0.55
+  },
+  "fare_kontrol": {
+    "imlec_noktasi": 9,
+    "cerceve_payi_x": 60,
+    "cerceve_payi_y": 40,
+    "min_yumusatma": 0.18,
+    "max_yumusatma": 0.6,
+    "hiz_esigi_px": 80.0,
+    "olu_bolge_px": 4.0,
+    "tiklama_basla_orani": 0.33,
+    "tiklama_birak_orani": 0.44,
+    "tiklama_sabitleme_orani": 0.41,
+    "tiklama_onay_karesi": 2,
+    "el_kayip_tolerans_karesi": 5,
+    "failsafe": true
+  }
+}

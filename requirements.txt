@@ -1,3 +1,4 @@
-opencv-python
-mediapipe
-pyautogui
+opencv-python==5.0.0.93
+mediapipe==0.10.5
+pyautogui==0.9.54
+numpy==2.4.6
