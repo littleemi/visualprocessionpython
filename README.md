@@ -12,17 +12,34 @@ Kamera görüntüsü üzerinden gerçek zamanlı el takibi (MediaPipe Hands + Op
 
 ## Kurulum
 
+### Windows (PowerShell)
+
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
+### macOS / Linux (Terminal)
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+> **macOS İzin Notu:** Uygulamanın çalışması için **Sistem Ayarları → Gizlilik ve Güvenlik** altından kullandığınız Terminale/IDE'ye **Kamera** ve **Erişilebilirlik (Accessibility)** izinlerini vermeniz gerekir.
+
 ## Çalıştırma
 
 Proje kök dizininden:
 
-```powershell
+```bash
+# Windows:
+calistir.bat
+# macOS / Linux:
+./calistir.sh
+# veya doğrudan Python ile:
 python -m src.kamera
 ```
 
