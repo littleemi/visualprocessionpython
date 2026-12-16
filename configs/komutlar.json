@@ -1,0 +1,19 @@
+{
+  "genel": {
+    "aktif": true,
+    "onay_karesi": 4,
+    "varsayilan_bekleme_sn": 0.8,
+    "tekrar_bekleme_sn": 0.3
+  },
+  "tekrarli_jestler": [
+    "basparmak_yukari",
+    "basparmak_asagi"
+  ],
+  "eslemeler": {
+    "orta_kistirma": "sag_tik",
+    "yumruk": "medya_oynat_duraklat",
+    "basparmak_yukari": "ses_ac",
+    "basparmak_asagi": "ses_kis",
+    "boynuz": "ekran_goruntusu"
+  }
+}

@@ -8,3 +8,6 @@ env/
 
 # İşletim sistemi kalıntıları
 .DS_Store
+
+# Uygulama çıktıları
+ekran_goruntuleri/
