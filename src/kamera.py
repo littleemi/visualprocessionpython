@@ -19,6 +19,7 @@ from src.fare_kontrol import (
     kistirma_orani_hesapla,
     koordinat_esle,
 )
+from src.komutlar.komut_yoneticisi import KomutYoneticisi, komut_ayari_yukle
 
 
 def _kamera_ac(cihaz_indeksi: int, genislik: int, yukseklik: int) -> cv2.VideoCapture:
@@ -79,15 +80,20 @@ def main() -> None:
         onay_karesi=int(fare_ayari["tiklama_onay_karesi"]),
     )
 
+    komut_ayari = komut_ayari_yukle()
+    komut_yoneticisi = KomutYoneticisi(ayarlar=komut_ayari)
+    komutlar_aktif = bool(komut_ayari["genel"].get("aktif", True))
+
     onceki_x: float | None = None
     onceki_y: float | None = None
     kayip_kare_sayaci = 0
     duraklatildi = False
     onceki_zaman = time.perf_counter()
 
-    print("Fare kontrolü devrede!")
-    print("İmleç: Avuç merkezi (orta parmak kökü) | Sol Tık: Baş + İşaret parmağını kıstır")
-    print("Kısayollar -> Duraklat: 'p' | Çizim aç/kapat: 'd' | Çıkış: 'q'")
+    print("Fare ve el komutu kontrolü devrede!")
+    print("İmleç: Avuç merkezi | Sol Tık: Baş+İşaret | Sağ Tık: Baş+Orta")
+    print("Jestler -> Yumruk: Oynat/Duraklat | Başparmak Yukarı/Aşağı: Ses | Boynuz: Ekran Görüntüsü")
+    print("Kısayollar -> Duraklat: 'p' | Komutlar: 'c' | Çizim: 'd' | Çıkış: 'q'")
 
     try:
         while True:
@@ -122,8 +128,18 @@ def main() -> None:
                     _, oran = kistirma_orani_hesapla(koordinatlar)
                     tiklandi = tiklama.guncelle(oran)
 
-                    # Kıstırma yaklaşırken imleci sabitle ki tıklarken hedef kaymasın
-                    imlec_kilitli = oran < sabitleme_orani or tiklama.basili
+                    simdi_mono = time.monotonic()
+                    if komutlar_aktif and not tiklama.basili and oran >= sabitleme_orani:
+                        komut_yoneticisi.isle(koordinatlar, simdi=simdi_mono)
+                    else:
+                        komut_yoneticisi.sifirla()
+
+                    # Kıstırma yaklaşırken veya komut pozu yapılırken imleci sabitle
+                    imlec_kilitli = (
+                        oran < sabitleme_orani
+                        or tiklama.basili
+                        or (komutlar_aktif and komut_yoneticisi.imlec_kilitli_mi)
+                    )
 
                     if not imlec_kilitli or onceki_x is None:
                         hedef_x, hedef_y = koordinat_esle(
@@ -170,11 +186,47 @@ def main() -> None:
                             tik_rengi,
                             2,
                         )
+
+                        if komutlar_aktif:
+                            jest_etiket = komut_yoneticisi.son_jest or "-"
+                            cv2.putText(
+                                kare,
+                                f"Jest: {jest_etiket}",
+                                (10, 84),
+                                cv2.FONT_HERSHEY_SIMPLEX,
+                                0.6,
+                                (255, 220, 0),
+                                2,
+                            )
+                            if (
+                                komut_yoneticisi.son_komut
+                                and (simdi_mono - komut_yoneticisi.son_komut_zamani) < 1.5
+                            ):
+                                cv2.putText(
+                                    kare,
+                                    f"Komut: {komut_yoneticisi.son_komut}",
+                                    (10, 110),
+                                    cv2.FONT_HERSHEY_SIMPLEX,
+                                    0.65,
+                                    (0, 255, 120),
+                                    2,
+                                )
+                        else:
+                            cv2.putText(
+                                kare,
+                                "Komutlar: KAPALI",
+                                (10, 84),
+                                cv2.FONT_HERSHEY_SIMPLEX,
+                                0.6,
+                                (0, 140, 255),
+                                2,
+                            )
                 else:
                     kayip_kare_sayaci += 1
                     if kayip_kare_sayaci >= el_kayip_toleransi:
                         onceki_x, onceki_y = None, None
                         tiklama.sifirla()
+                        komut_yoneticisi.sifirla()
 
             simdi = time.perf_counter()
             fps = 1.0 / max(simdi - onceki_zaman, 1e-6)
@@ -201,6 +253,10 @@ def main() -> None:
                 duraklatildi = not duraklatildi
                 onceki_x, onceki_y = None, None
                 tiklama.sifirla()
+                komut_yoneticisi.sifirla()
+            if tus == ord("c"):
+                komutlar_aktif = not komutlar_aktif
+                komut_yoneticisi.sifirla()
             if tus == ord("d"):
                 cizim_goster = not cizim_goster
     finally:
