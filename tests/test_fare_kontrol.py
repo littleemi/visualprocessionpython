@@ -7,6 +7,7 @@ from src.fare_kontrol import (
     VARSAYILAN_AYARLAR,
     TiklamaDurumMakinesi,
     ayar_yukle,
+    goreli_imlec_guncelle,
     imlec_yumusat,
     kistirma_orani_hesapla,
     koordinat_esle,
@@ -104,6 +105,35 @@ class FareKontrolTestleri(unittest.TestCase):
             yuklenen = ayar_yukle(ozel_yol)
             self.assertEqual(yuklenen["fare_kontrol"]["min_yumusatma"], 0.2)
             self.assertEqual(yuklenen["kamera"]["genislik"], 640)
+
+    def test_goreli_imlec_guncelle_touchpad_modu(self) -> None:
+        # İlk karede mevcut konum korunmalı
+        self.assertEqual(
+            goreli_imlec_guncelle(300, 200, None, None, 500, 400, 1920, 1080),
+            (500.0, 400.0),
+        )
+        # Ölü bölge içindeki hareket yok sayılmalı
+        self.assertEqual(
+            goreli_imlec_guncelle(301, 200.5, 300, 200, 500, 400, 1920, 1080, olu_bolge_px=2.0),
+            (500.0, 400.0),
+        )
+        # Sağa hareket -> imleç sağa kaymalı ve ekran sınırını aşmamalı
+        yeni_x, yeni_y = goreli_imlec_guncelle(
+            320,
+            200,
+            300,
+            200,
+            500,
+            400,
+            1920,
+            1080,
+            hassasiyet_yavas=1.8,
+            hassasiyet_hizli=3.8,
+            hiz_esigi_px=20.0,
+            olu_bolge_px=2.0,
+        )
+        self.assertAlmostEqual(yeni_x, 500.0 + 20.0 * 3.8)
+        self.assertAlmostEqual(yeni_y, 400.0)
 
 
 if __name__ == "__main__":

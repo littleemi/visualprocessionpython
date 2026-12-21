@@ -17,6 +17,7 @@ VARSAYILAN_AYARLAR: dict[str, Any] = {
         "genislik": 640,
         "yukseklik": 360,
         "cizim_goster": True,
+        "baslangic_modu": "komut",
     },
     "el_takibi": {
         "max_el_sayisi": 1,
@@ -25,19 +26,51 @@ VARSAYILAN_AYARLAR: dict[str, Any] = {
         "min_takip_guveni": 0.55,
     },
     "fare_kontrol": {
+        "kontrol_tipi": "goreli",
         "imlec_noktasi": 9,
         "cerceve_payi_x": 60,
         "cerceve_payi_y": 40,
         "min_yumusatma": 0.18,
         "max_yumusatma": 0.6,
         "hiz_esigi_px": 80.0,
-        "olu_bolge_px": 4.0,
+        "olu_bolge_px": 2.0,
+        "goreli_hassasiyet_yavas": 1.8,
+        "goreli_hassasiyet_hizli": 3.8,
+        "goreli_hiz_esigi_px": 18.0,
         "tiklama_basla_orani": 0.33,
         "tiklama_birak_orani": 0.44,
         "tiklama_sabitleme_orani": 0.41,
         "tiklama_onay_karesi": 2,
         "el_kayip_tolerans_karesi": 5,
         "failsafe": True,
+    },
+    "komutlar": {
+        "tutma_suresi_sn": 0.9,
+        "bekleme_suresi_sn": 3.0,
+        "mod_gecis_kodu": "00000",
+        "mod_gecis_suresi_sn": 1.2,
+        "eslesmeler": {
+            "01100": {
+                "ad": "YouTube",
+                "tur": "url",
+                "hedef": "https://www.youtube.com",
+            },
+            "01110": {
+                "ad": "Spotify Web",
+                "tur": "url",
+                "hedef": "https://open.spotify.com",
+            },
+            "01001": {
+                "ad": "Hesap Makinesi",
+                "tur": "uygulama",
+                "hedef": "calc.exe",
+            },
+            "10001": {
+                "ad": "Not Defteri",
+                "tur": "uygulama",
+                "hedef": "notepad.exe",
+            },
+        },
     },
 }
 
@@ -123,6 +156,38 @@ def imlec_yumusat(
 def noktalar_arasi_mesafe(p1: tuple[float, float], p2: tuple[float, float]) -> float:
     """İki 2B nokta arasındaki Öklid mesafesini hesaplar."""
     return math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+
+
+def goreli_imlec_guncelle(
+    el_x: float,
+    el_y: float,
+    onceki_el_x: float | None,
+    onceki_el_y: float | None,
+    mevcut_fare_x: float,
+    mevcut_fare_y: float,
+    ekran_genislik: int,
+    ekran_yukseklik: int,
+    hassasiyet_yavas: float = 1.8,
+    hassasiyet_hizli: float = 3.8,
+    hiz_esigi_px: float = 18.0,
+    olu_bolge_px: float = 2.0,
+) -> tuple[float, float]:
+    """Touchpad (göreli) modu: el hareketine göre imleci çerçeve sınırı olmadan kaydırır."""
+    if onceki_el_x is None or onceki_el_y is None:
+        return float(mevcut_fare_x), float(mevcut_fare_y)
+
+    dx = el_x - onceki_el_x
+    dy = el_y - onceki_el_y
+    adim = math.hypot(dx, dy)
+    if adim < olu_bolge_px:
+        return float(mevcut_fare_x), float(mevcut_fare_y)
+
+    oran = min(1.0, adim / max(hiz_esigi_px, 1e-6))
+    hassasiyet = hassasiyet_yavas + (hassasiyet_hizli - hassasiyet_yavas) * oran
+
+    yeni_x = float(np.clip(mevcut_fare_x + dx * hassasiyet, 0, ekran_genislik - 1))
+    yeni_y = float(np.clip(mevcut_fare_y + dy * hassasiyet, 0, ekran_yukseklik - 1))
+    return yeni_x, yeni_y
 
 
 def kistirma_orani_hesapla(koordinatlar: list[list[int]]) -> tuple[float, float]:
@@ -216,6 +281,21 @@ class SistemFaresi:
             return int(self._user32.GetSystemMetrics(0)), int(self._user32.GetSystemMetrics(1))
         boyut = self._pyautogui.size()
         return int(boyut.width), int(boyut.height)
+
+    def imlec_konumu(self) -> tuple[float, float]:
+        """İmlecin ekrandaki anlık (x, y) konumunu döndürür."""
+        if self._windows_mi:
+
+            class _Point(ctypes.Structure):
+                _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+            pt = _Point()
+            if self._user32.GetCursorPos(ctypes.byref(pt)):
+                return float(pt.x), float(pt.y)
+            w, h = self.ekran_boyutu()
+            return w / 2.0, h / 2.0
+        pos = self._pyautogui.position()
+        return float(pos.x), float(pos.y)
 
     def tasi(self, x: float, y: float) -> None:
         ix, iy = int(round(x)), int(round(y))

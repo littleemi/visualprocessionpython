@@ -41,7 +41,7 @@ if exist "%RUFF_EXE%" (
     if errorlevel 1 (
         echo.
         echo [HATA] Lint hatalari var. Duzeltmek icin: venv\Scripts\ruff check --fix .
-        pause
+        if /i not "%~1"=="test" pause
         exit /b 1
     )
 )

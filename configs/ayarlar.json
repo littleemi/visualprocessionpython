@@ -3,7 +3,8 @@
     "cihaz_indeksi": 0,
     "genislik": 640,
     "yukseklik": 360,
-    "cizim_goster": true
+    "cizim_goster": true,
+    "baslangic_modu": "komut"
   },
   "el_takibi": {
     "max_el_sayisi": 1,
@@ -12,18 +13,50 @@
     "min_takip_guveni": 0.55
   },
   "fare_kontrol": {
+    "kontrol_tipi": "goreli",
     "imlec_noktasi": 9,
     "cerceve_payi_x": 60,
     "cerceve_payi_y": 40,
     "min_yumusatma": 0.18,
     "max_yumusatma": 0.6,
     "hiz_esigi_px": 80.0,
-    "olu_bolge_px": 4.0,
+    "olu_bolge_px": 2.0,
+    "goreli_hassasiyet_yavas": 1.8,
+    "goreli_hassasiyet_hizli": 3.8,
+    "goreli_hiz_esigi_px": 18.0,
     "tiklama_basla_orani": 0.33,
     "tiklama_birak_orani": 0.44,
     "tiklama_sabitleme_orani": 0.41,
     "tiklama_onay_karesi": 2,
     "el_kayip_tolerans_karesi": 5,
     "failsafe": true
+  },
+  "komutlar": {
+    "tutma_suresi_sn": 0.9,
+    "bekleme_suresi_sn": 3.0,
+    "mod_gecis_kodu": "00000",
+    "mod_gecis_suresi_sn": 1.2,
+    "eslesmeler": {
+      "01100": {
+        "ad": "YouTube",
+        "tur": "url",
+        "hedef": "https://www.youtube.com"
+      },
+      "01110": {
+        "ad": "Spotify Web",
+        "tur": "url",
+        "hedef": "https://open.spotify.com"
+      },
+      "01001": {
+        "ad": "Hesap Makinesi",
+        "tur": "uygulama",
+        "hedef": "calc.exe"
+      },
+      "10001": {
+        "ad": "Not Defteri",
+        "tur": "uygulama",
+        "hedef": "notepad.exe"
+      }
+    }
   }
 }
