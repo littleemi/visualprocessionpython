@@ -53,7 +53,7 @@ echo ==================================================
 if errorlevel 1 (
     echo.
     echo [HATA] Testler basarisiz oldu. Uygulama baslatilmadi.
-    pause
+    if /i not "%~1"=="test" pause
     exit /b 1
 )
 
@@ -66,7 +66,7 @@ if /i "%~1"=="test" (
 echo.
 echo ==================================================
 echo [2/2] Kamera uygulamasi baslatiliyor...
-echo Duraklat/Devam: 'p'  ^|  Cizim: 'd'  ^|  Cikis: 'q'
+echo Duraklat: 'p'  ^|  Cizim/Rehber: 'd'  ^|  Cikis: 'q'
 echo ==================================================
 "%PYTHON_EXE%" -m src.kamera
 set "EXIT_CODE=%errorlevel%"

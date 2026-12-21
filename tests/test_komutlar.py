@@ -1,7 +1,13 @@
 import unittest
 from unittest.mock import patch
 
-from src.komutlar import KomutYoneticisi, komutu_calistir, parmak_durumlari_bul
+from src.komutlar import (
+    DurumKararlilikFiltresi,
+    KomutYoneticisi,
+    dinamik_durum_belirle,
+    komutu_calistir,
+    parmak_durumlari_bul,
+)
 
 
 def sahte_el_olustur(
@@ -20,14 +26,15 @@ def sahte_el_olustur(
     noktalar[3] = [3, 170, 250]
     noktalar[4] = [4, 120, 220] if bas else [4, 210, 245]
 
-    # Diğer 4 parmak: (eklem, uc, x)
+    # Diğer 4 parmak: (kok, eklem, uc, x)
     parmaklar = [
-        (6, 8, 175, isaret),
-        (10, 12, 200, orta),
-        (14, 16, 225, yuzuk),
-        (18, 20, 250, serce),
+        (5, 6, 8, 175, isaret),
+        (9, 10, 12, 200, orta),
+        (13, 14, 16, 225, yuzuk),
+        (17, 18, 20, 250, serce),
     ]
-    for eklem, uc, x, acik in parmaklar:
+    for kok, eklem, uc, x, acik in parmaklar:
+        noktalar[kok] = [kok, x, 240]
         noktalar[eklem] = [eklem, x, 200]
         noktalar[uc] = [uc, x, 130] if acik else [uc, x, 245]
 
@@ -97,6 +104,33 @@ class KomutTestleri(unittest.TestCase):
         self.assertTrue(tetikleyici.guncelle(yumruk_kodu, simdi=1.25).tetiklendi)
         # 2 sn bekleme boyunca tekrar geçiş olmamalı
         self.assertTrue(tetikleyici.guncelle(yumruk_kodu, simdi=2.0).beklemede)
+
+    def test_dinamik_durum_belirle_modsuz_akis(self) -> None:
+        eslesmeler = {
+            "01100": {"ad": "YouTube", "tur": "url", "hedef": "https://www.youtube.com"},
+            "01001": {"ad": "Hesap Makinesi", "tur": "uygulama", "hedef": "calc.exe"},
+        }
+        # Komut hareketi -> imleci durdurup komutu çalıştır
+        self.assertEqual(dinamik_durum_belirle("01100", eslesmeler), "komut")
+        self.assertEqual(dinamik_durum_belirle("01001", eslesmeler), "komut")
+        # Açık avuç -> imleci durdur, 4 parmak -> kaydır
+        self.assertEqual(dinamik_durum_belirle("11111", eslesmeler), "duraklat")
+        self.assertEqual(dinamik_durum_belirle("01111", eslesmeler), "kaydirma")
+        # Doğal işaret parmağı tutuşları (parmaklar yarı gevşek olsa bile) -> fare kesilmemeli
+        self.assertEqual(dinamik_durum_belirle("01000", eslesmeler), "fare")
+        self.assertEqual(dinamik_durum_belirle("11000", eslesmeler), "fare")
+        self.assertEqual(dinamik_durum_belirle("00000", eslesmeler), "fare")
+
+    def test_durum_kararlilik_filtresi_tek_kare_sapmayi_eler(self) -> None:
+        filtre = DurumKararlilikFiltresi(onay_karesi=3, baslangic="fare")
+        # 1-2 karelik anlık sapmada fare kesilmemeli
+        self.assertEqual(filtre.guncelle("duraklat"), "fare")
+        self.assertEqual(filtre.guncelle("duraklat"), "fare")
+        self.assertEqual(filtre.guncelle("fare"), "fare")
+        # 3 ardışık karede kararlı geçiş olmalı
+        self.assertEqual(filtre.guncelle("kaydirma"), "fare")
+        self.assertEqual(filtre.guncelle("kaydirma"), "fare")
+        self.assertEqual(filtre.guncelle("kaydirma"), "kaydirma")
 
 
 if __name__ == "__main__":

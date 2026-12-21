@@ -27,9 +27,23 @@ class ElBulucu:
         self.mp_cizim = mp.solutions.drawing_utils
         self.sonuclar = None
 
-    def elleri_bul(self, kare: np.ndarray, cizim_yap: bool = True) -> np.ndarray:
-        """Karedeki elleri tespit eder ve isteğe bağlı olarak eklem bağlantılarını çizer."""
-        resim_rgb = cv2.cvtColor(kare, cv2.COLOR_BGR2RGB)
+    def elleri_bul(
+        self,
+        kare: np.ndarray,
+        cizim_yap: bool = True,
+        islem_genislik: int = 384,
+    ) -> np.ndarray:
+        """Karedeki elleri tespit eder; yüksek FPS için işlemi küçük 16:9 kopyada yapar."""
+        h, w, _ = kare.shape
+        if 0 < islem_genislik < w:
+            islem_yukseklik = max(1, int(round(h * (islem_genislik / w))))
+            kucuk_kare = cv2.resize(
+                kare, (islem_genislik, islem_yukseklik), interpolation=cv2.INTER_LINEAR
+            )
+            resim_rgb = cv2.cvtColor(kucuk_kare, cv2.COLOR_BGR2RGB)
+        else:
+            resim_rgb = cv2.cvtColor(kare, cv2.COLOR_BGR2RGB)
+
         resim_rgb.flags.writeable = False
         self.sonuclar = self.eller.process(resim_rgb)
 
@@ -51,6 +65,22 @@ class ElBulucu:
         secili_el = self.sonuclar.multi_hand_landmarks[el_no]
         h, w, _ = kare.shape
         return [[idx, int(lm.x * w), int(lm.y * h)] for idx, lm in enumerate(secili_el.landmark)]
+
+    def pozisyon_bul_hassas(
+        self, kare: np.ndarray, el_no: int = 0
+    ) -> list[tuple[int, float, float]]:
+        """Seçili elin 21 eklem noktasını alt-piksel (float) koordinatlarla döndürür."""
+        if (
+            self.sonuclar is None
+            or not self.sonuclar.multi_hand_landmarks
+            or el_no < 0
+            or el_no >= len(self.sonuclar.multi_hand_landmarks)
+        ):
+            return []
+
+        secili_el = self.sonuclar.multi_hand_landmarks[el_no]
+        h, w, _ = kare.shape
+        return [(idx, lm.x * w, lm.y * h) for idx, lm in enumerate(secili_el.landmark)]
 
     def kapat(self) -> None:
         """MediaPipe kaynaklarını serbest bırakır."""

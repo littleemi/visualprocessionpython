@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -12,24 +13,36 @@ if __package__ in (None, ""):
 
 from src.el_takibi import ElBulucu
 from src.fare_kontrol import (
+    CiftTikCapasi,
+    GizliEkranMotoru,
+    HedefKorumaTamponu,
+    KayanEkranMotoru,
+    KaydirmaMotoru,
+    LazerIsaretMotoru,
     SistemFaresi,
     TiklamaDurumMakinesi,
+    TouchpadMotoru,
     ayar_yukle,
-    goreli_imlec_guncelle,
     imlec_yumusat,
-    kistirma_orani_hesapla,
+    isaret_govde_tik_orani,
     koordinat_esle,
+    parmak_egimi_hesapla,
+    sag_kaydirma_cubugu_bolgesinde_mi,
 )
 from src.komutlar import (
     HAREKET_ADLARI,
+    DurumKararlilikFiltresi,
     KomutYoneticisi,
+    dinamik_durum_belirle,
     komutu_calistir,
     parmak_durumlari_bul,
 )
 
 
-def _kamera_ac(cihaz_indeksi: int, genislik: int, yukseklik: int) -> cv2.VideoCapture:
-    """Windows'ta düşük gecikme için DirectShow (CAP_DSHOW) dener, gerekirse varsayılana düşer."""
+def _kamera_ac(
+    cihaz_indeksi: int, genislik: int, yukseklik: int, hedef_fps: int = 60
+) -> cv2.VideoCapture:
+    """Windows'ta MJPG + 60 FPS DirectShow (CAP_DSHOW) dener, gerekirse varsayılana düşer."""
     if sys.platform == "win32":
         kamera = cv2.VideoCapture(cihaz_indeksi, cv2.CAP_DSHOW)
         if not kamera.isOpened():
@@ -42,28 +55,78 @@ def _kamera_ac(cihaz_indeksi: int, genislik: int, yukseklik: int) -> cv2.VideoCa
         raise RuntimeError("Kamera açılamadı. Cihaz indeksini ve izinleri kontrol edin.")
 
     kamera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    # 60 FPS web kameraları için MJPG sıkıştırma isteği (desteklemiyorsa kamera yok sayar)
+    kamera.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
     kamera.set(cv2.CAP_PROP_FRAME_WIDTH, genislik)
     kamera.set(cv2.CAP_PROP_FRAME_HEIGHT, yukseklik)
+    kamera.set(cv2.CAP_PROP_FPS, hedef_fps)
     return kamera
 
 
-def _komut_rehberi_ciz(kare, eslesmeler: dict, mod_gecis_kodu: str) -> None:
-    """Komut modunda sol alt köşeye tanımlı hareket -> uygulama rehberini çizer."""
+class KareYakalayici:
+    """Kamerayı arka plan thread'inde okur; yeni kare geldiği an Event ile 0 ms'de uyandırır."""
+
+    def __init__(self, kamera: cv2.VideoCapture) -> None:
+        self._kamera = kamera
+        self._kilit = threading.Lock()
+        self._durdur = threading.Event()
+        self._yeni_kare = threading.Event()
+        self._kare = None
+        self._kare_no = 0
+        self._basarili = False
+        self._thread = threading.Thread(target=self._okuma_dongusu, daemon=True)
+        self._thread.start()
+
+    def _okuma_dongusu(self) -> None:
+        while not self._durdur.is_set():
+            ok, kare = self._kamera.read()
+            if not ok:
+                with self._kilit:
+                    self._basarili = False
+                self._yeni_kare.set()
+                break
+            with self._kilit:
+                self._kare = kare
+                self._kare_no += 1
+                self._basarili = True
+            self._yeni_kare.set()
+
+    def en_son_kare(self, bekle_sn: float = 0.008) -> tuple[bool, object, int]:
+        self._yeni_kare.wait(timeout=bekle_sn)
+        self._yeni_kare.clear()
+        with self._kilit:
+            if not self._basarili or self._kare is None:
+                return False, None, self._kare_no
+            return True, self._kare.copy(), self._kare_no
+
+    def kapat(self) -> None:
+        self._durdur.set()
+        self._yeni_kare.set()
+        self._thread.join(timeout=1.0)
+        self._kamera.release()
+
+
+def _komut_rehberi_ciz(kare, eslesmeler: dict, durdurma_kodu: str, kaydirma_kodu: str) -> None:
+    """Sol alt köşeye aktif el hareketi rehberini çizer."""
     yukseklik = kare.shape[0]
     satirlar = [
         f"{HAREKET_ADLARI.get(kod, kod)} -> {bilgi.get('ad', kod)}"
         for kod, bilgi in eslesmeler.items()
     ]
-    satirlar.append(f"{HAREKET_ADLARI.get(mod_gecis_kodu, mod_gecis_kodu)} (1.2sn) -> Fare Modu")
-    baslangic_y = max(90, yukseklik - 20 * len(satirlar) - 16)
+    if kaydirma_kodu:
+        satirlar.append(f"{HAREKET_ADLARI.get(kaydirma_kodu, kaydirma_kodu)} -> Sayfa Kaydir")
+    if durdurma_kodu:
+        satirlar.append(f"{HAREKET_ADLARI.get(durdurma_kodu, durdurma_kodu)} -> Imlec Durdur")
+    satirlar.append("Govde Dokun: Tik/Cift Tik | Tut: Tasi")
+    baslangic_y = max(84, yukseklik - 17 * len(satirlar) - 12)
     for i, satir in enumerate(satirlar):
         cv2.putText(
             kare,
             satir,
-            (10, baslangic_y + i * 20),
+            (10, baslangic_y + i * 17),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.5,
-            (230, 230, 230),
+            0.44,
+            (225, 225, 225),
             1,
             cv2.LINE_AA,
         )
@@ -85,11 +148,36 @@ def _ilerleme_cubugu_ciz(kare, metin: str, ilerleme: float) -> None:
         f"{metin} %{int(ilerleme * 100)}",
         (x0, y0 - 8),
         cv2.FONT_HERSHEY_SIMPLEX,
-        0.6,
+        0.58,
         (0, 255, 140),
         2,
         cv2.LINE_AA,
     )
+
+
+def _kenar_itme_gostergesi_ciz(kare, itme_x: float, itme_y: float) -> None:
+    """El kenar hızlandırma bölgesindeyken ilgili kenarda ince görsel çizgi gösterir."""
+    h, w, _ = kare.shape
+    renk = (0, 180, 255)
+    kalinlik = 6
+    if itme_x < -0.5:
+        cv2.line(kare, (0, 0), (0, h), renk, kalinlik)
+    elif itme_x > 0.5:
+        cv2.line(kare, (w - 1, 0), (w - 1, h), renk, kalinlik)
+    if itme_y < -0.5:
+        cv2.line(kare, (0, 0), (w, 0), renk, kalinlik)
+    elif itme_y > 0.5:
+        cv2.line(kare, (0, h - 1), (w, h - 1), renk, kalinlik)
+
+
+def _kaydirma_gostergesi_ciz(kare, el_y: float, miktar: int) -> None:
+    """4 parmak sayfa kaydırma modunda sağ kenarda dikey canlı kaydırma çubuğu gösterir."""
+    h, w, _ = kare.shape
+    x = w - 18
+    cv2.line(kare, (x, 45), (x, h - 45), (90, 90, 90), 6)
+    isaret_y = int(max(50, min(h - 50, el_y)))
+    renk = (0, 255, 160) if miktar > 0 else ((0, 180, 255) if miktar < 0 else (200, 200, 200))
+    cv2.circle(kare, (x, isaret_y), 9, renk, cv2.FILLED)
 
 
 def main() -> None:
@@ -99,11 +187,16 @@ def main() -> None:
     fare_ayari = ayarlar["fare_kontrol"]
     komut_ayari = ayarlar["komutlar"]
 
-    kamera = _kamera_ac(
+    hedef_fps = max(30, int(kamera_ayari.get("hedef_fps", 60)))
+    islem_genislik = int(kamera_ayari.get("islem_genislik", 320))
+
+    kamera_ham = _kamera_ac(
         int(kamera_ayari["cihaz_indeksi"]),
         int(kamera_ayari["genislik"]),
         int(kamera_ayari["yukseklik"]),
+        hedef_fps=hedef_fps,
     )
+    yakalayici = KareYakalayici(kamera_ham)
 
     bulucu = ElBulucu(
         max_el_sayisi=int(el_ayari["max_el_sayisi"]),
@@ -115,7 +208,7 @@ def main() -> None:
     fare = SistemFaresi(failsafe=bool(fare_ayari["failsafe"]))
     ekran_genislik, ekran_yukseklik = fare.ekran_boyutu()
 
-    kontrol_tipi = str(fare_ayari.get("kontrol_tipi", "goreli")).lower()
+    kontrol_tipi = str(fare_ayari.get("kontrol_tipi", "lazer_isaret")).lower()
     imlec_noktasi = int(fare_ayari["imlec_noktasi"])
     cerceve_payi_x = int(fare_ayari["cerceve_payi_x"])
     cerceve_payi_y = int(fare_ayari["cerceve_payi_y"])
@@ -123,235 +216,643 @@ def main() -> None:
     max_alpha = float(fare_ayari["max_yumusatma"])
     hiz_esigi_px = float(fare_ayari["hiz_esigi_px"])
     olu_bolge_px = float(fare_ayari["olu_bolge_px"])
-    hassasiyet_yavas = float(fare_ayari.get("goreli_hassasiyet_yavas", 1.8))
-    hassasiyet_hizli = float(fare_ayari.get("goreli_hassasiyet_hizli", 3.8))
-    goreli_hiz_esigi_px = float(fare_ayari.get("goreli_hiz_esigi_px", 18.0))
     sabitleme_orani = float(fare_ayari["tiklama_sabitleme_orani"])
+    tiklama_yavaslatma_orani = float(fare_ayari.get("tiklama_yavaslatma_orani", 0.3))
+    tiklama_yaklasim_baslangic = float(fare_ayari.get("tiklama_yaklasim_baslangic", 0.4))
+    tiklama_basla_orani = float(fare_ayari["tiklama_basla_orani"])
+    surukleme_baslama_sn = float(fare_ayari.get("surukleme_baslama_sn", 0.6))
+    surukleme_birak_orani = float(fare_ayari.get("surukleme_birak_orani", 0.33))
+    cubuk_kilit_genisligi_px = int(fare_ayari.get("cubuk_kilit_genisligi_px", 36))
     el_kayip_toleransi = int(fare_ayari["el_kayip_tolerans_karesi"])
     cizim_goster = bool(kamera_ayari["cizim_goster"])
 
-    mod = str(kamera_ayari.get("baslangic_modu", "komut")).lower()
-    if mod not in {"komut", "fare"}:
-        mod = "komut"
+    lazer_isaret = LazerIsaretMotoru(
+        sol_pay=float(fare_ayari.get("ekran_sol_pay", 0.2)),
+        sag_pay=float(fare_ayari.get("ekran_sag_pay", 0.2)),
+        ust_pay=float(fare_ayari.get("ekran_ust_pay", 0.18)),
+        alt_pay=float(fare_ayari.get("ekran_alt_pay", 0.2)),
+        lazer_uzatma_x=float(fare_ayari.get("lazer_uzatma_x", 3.6)),
+        lazer_uzatma_y=float(fare_ayari.get("lazer_uzatma_y", 3.8)),
+        dikey_ofset_orani=float(fare_ayari.get("lazer_dikey_ofset_orani", 0.36)),
+        kose_guclendirme=float(fare_ayari.get("lazer_kose_guclendirme", 0.25)),
+        kose_stabilizasyon=float(fare_ayari.get("lazer_kose_stabilizasyon", 0.58)),
+        on_filtre_cutoff=float(fare_ayari.get("lazer_on_filtre_cutoff", 1.6)),
+        on_filtre_beta=float(fare_ayari.get("lazer_on_filtre_beta", 2.5)),
+        nisan_hiz_px_sn=float(fare_ayari.get("lazer_nisan_hiz_px_sn", 260.0)),
+        nisan_cikis_px_sn=float(fare_ayari.get("lazer_nisan_cikis_px_sn", 520.0)),
+        nisan_carpan=float(fare_ayari.get("lazer_nisan_carpan", 0.28)),
+        filtre_min_cutoff=float(fare_ayari.get("filtre_min_cutoff", 0.75)),
+        filtre_beta=float(fare_ayari.get("filtre_beta", 3.2)),
+        olu_bolge_px=float(fare_ayari.get("ekran_olu_bolge_px", 2.2)),
+    )
+    gizli_ekran = GizliEkranMotoru(
+        sol_pay=float(fare_ayari.get("ekran_sol_pay", 0.15)),
+        sag_pay=float(fare_ayari.get("ekran_sag_pay", 0.15)),
+        ust_pay=float(fare_ayari.get("ekran_ust_pay", 0.12)),
+        alt_pay=float(fare_ayari.get("ekran_alt_pay", 0.18)),
+        filtre_min_cutoff=float(fare_ayari.get("filtre_min_cutoff", 1.4)),
+        filtre_beta=float(fare_ayari.get("filtre_beta", 4.5)),
+        olu_bolge_px=float(fare_ayari.get("ekran_olu_bolge_px", 1.5)),
+    )
+
+    kayan_ekran = KayanEkranMotoru(
+        kutu_genislik_orani=float(fare_ayari.get("kutu_genislik_orani", 1.12)),
+        kutu_yukseklik_orani=float(fare_ayari.get("kutu_yukseklik_orani", 0.68)),
+        kutu_overscan=float(fare_ayari.get("kutu_overscan", 0.08)),
+        referans_el_boyutu_px=float(fare_ayari.get("referans_el_boyutu_px", 90.0)),
+        filtre_min_cutoff=float(fare_ayari.get("filtre_min_cutoff", 1.0)),
+        filtre_beta=float(fare_ayari.get("filtre_beta", 2.2)),
+        olu_bolge_px=float(fare_ayari.get("ekran_olu_bolge_px", 1.5)),
+        nisan_hiz_esigi_px_sn=float(fare_ayari.get("nisan_hiz_esigi_px_sn", 160.0)),
+        nisan_cikis_hiz_px_sn=float(fare_ayari.get("nisan_cikis_hiz_px_sn", 340.0)),
+        nisan_carpan=float(fare_ayari.get("nisan_carpan", 0.6)),
+        ust_cubuk_yukseklik_px=int(fare_ayari.get("ust_cubuk_yukseklik_px", 64)),
+        ust_cubuk_nisan_carpan=float(fare_ayari.get("ust_cubuk_nisan_carpan", 0.52)),
+        egim_esik_x=float(fare_ayari.get("egim_esik_x", 0.52)),
+        egim_esik_y_asagi=float(fare_ayari.get("egim_esik_y_asagi", 0.22)),
+        tamamlama_hizi_px=float(fare_ayari.get("tamamlama_hizi_px", 0.0)),
+    )
+    touchpad = TouchpadMotoru(
+        el_filtre_min_alpha=float(fare_ayari.get("el_filtre_min_alpha", 0.4)),
+        el_filtre_max_alpha=float(fare_ayari.get("el_filtre_max_alpha", 0.9)),
+        hassasiyet_yavas=float(fare_ayari.get("goreli_hassasiyet_yavas", 1.4)),
+        hassasiyet_hizli=float(fare_ayari.get("goreli_hassasiyet_hizli", 24.0)),
+        hiz_esigi_px=float(fare_ayari.get("goreli_hiz_esigi_px", 9.5)),
+        olu_bolge_px=olu_bolge_px,
+        durma_esigi_px=float(fare_ayari.get("durma_esigi_px", 0.45)),
+        dikey_carpan=float(fare_ayari.get("dikey_carpan", 1.2)),
+        referans_el_boyutu_px=float(fare_ayari.get("referans_el_boyutu_px", 90.0)),
+        kenar_bolge_x=float(fare_ayari.get("kenar_bolge_x", 0.16)),
+        kenar_bolge_y=float(fare_ayari.get("kenar_bolge_y", 0.22)),
+        kenar_itme_hizi_px=float(fare_ayari.get("kenar_itme_hizi_px", 32.0)),
+        egim_esik_x=float(fare_ayari.get("egim_esik_x", 0.48)),
+        egim_esik_y_asagi=float(fare_ayari.get("egim_esik_y_asagi", 0.18)),
+        egim_itme_hizi_px=float(fare_ayari.get("egim_itme_hizi_px", 34.0)),
+    )
+    kaydirma_motoru = KaydirmaMotoru(
+        hassasiyet=float(fare_ayari.get("kaydirma_hassasiyet", 9.0)),
+        olu_bolge_px=float(fare_ayari.get("kaydirma_olu_bolge_px", 1.2)),
+    )
+    durum_filtresi = DurumKararlilikFiltresi(
+        onay_karesi=int(fare_ayari.get("durum_kararlilik_karesi", 3)),
+        baslangic="fare",
+    )
 
     tiklama = TiklamaDurumMakinesi(
         basla_orani=float(fare_ayari["tiklama_basla_orani"]),
         birak_orani=float(fare_ayari["tiklama_birak_orani"]),
         onay_karesi=int(fare_ayari["tiklama_onay_karesi"]),
+        oran_filtre_alpha=float(fare_ayari.get("tiklama_oran_filtre_alpha", 0.9)),
+        sonrasi_kilit_karesi=int(fare_ayari.get("tiklama_sonrasi_kilit_karesi", 3)),
+    )
+    cift_tik_capasi = CiftTikCapasi(
+        pencere_sn=float(fare_ayari.get("cift_tik_penceresi_sn", 0.6)),
+        yaricap_px=float(fare_ayari.get("cift_tik_yaricap_px", 65.0)),
+        uc_tik_penceresi_sn=float(fare_ayari.get("uc_tik_penceresi_sn", 0.75)),
     )
     komut_yoneticisi = KomutYoneticisi(
         eslesmeler=dict(komut_ayari.get("eslesmeler", {})),
         tutma_suresi_sn=float(komut_ayari.get("tutma_suresi_sn", 0.9)),
         bekleme_suresi_sn=float(komut_ayari.get("bekleme_suresi_sn", 3.0)),
     )
-    mod_gecis_kodu = str(komut_ayari.get("mod_gecis_kodu", "00000"))
-    mod_tetikleyici = KomutYoneticisi(
-        eslesmeler={mod_gecis_kodu: {"ad": "Mod Degistir"}},
-        tutma_suresi_sn=float(komut_ayari.get("mod_gecis_suresi_sn", 1.2)),
-        bekleme_suresi_sn=2.0,
-    )
+    imlec_durdurma_kodu = str(komut_ayari.get("imlec_durdurma_kodu", "11111")).strip()
+    kaydirma_kodu = str(komut_ayari.get("kaydirma_kodu", "01111")).strip()
 
     onceki_x: float | None = None
     onceki_y: float | None = None
-    onceki_el_x: float | None = None
-    onceki_el_y: float | None = None
+    hedef_koruma = HedefKorumaTamponu(
+        pencere_sn=float(fare_ayari.get("tiklama_hedef_pencere_sn", 0.18)),
+        guvenli_oran=float(fare_ayari.get("tiklama_hedef_guvenli_oran", 0.34)),
+    )
+    basma_zamani = 0.0
+    cubuk_kilidi_x: float | None = None
     kayip_kare_sayaci = 0
+    gecis_bekleme_karesi = 0
+    son_acilan_metin = ""
+    son_acilan_bitis = 0.0
+    son_tik_bitis = 0.0
+    son_tik_etiketi = "SOL TIK!"
     duraklatildi = False
+    son_islenen_kare_no = -1
+    son_koordinatlar: list[tuple[int, float, float]] = []
     onceki_zaman = time.perf_counter()
+    fps_yumusak = float(hedef_fps)
 
-    print("El Kontrol Sistemi devrede!")
-    print("Kisayollar -> Mod degistir (Komut/Fare): 'm' | Duraklat: 'p' | Cizim: 'd' | Cikis: 'q'")
+    print("Dinamik El Kontrol Sistemi devrede!")
+    print("Isaret: Fare + Tik/Surukle | 4 Parmak: Kaydir | Acik Avuc: Durdur")
+    print("Kisayollar -> Duraklat: 'p' | Cizim/Rehber: 'd' | Cikis: 'q'")
 
     try:
         while True:
-            basarili_mi, kare = kamera.read()
-            if not basarili_mi:
-                break
+            basarili_mi, kare, kare_no = yakalayici.en_son_kare(bekle_sn=0.008)
+            if not basarili_mi or kare is None:
+                continue
 
             kare = cv2.flip(kare, 1)
             gercek_yukseklik, gercek_genislik, _ = kare.shape
             simdi = time.perf_counter()
+            dt = max(simdi - onceki_zaman, 1e-4)
 
-            if mod == "fare" and kontrol_tipi == "mutlak":
-                cv2.rectangle(
-                    kare,
-                    (cerceve_payi_x, cerceve_payi_y),
-                    (gercek_genislik - cerceve_payi_x, gercek_yukseklik - cerceve_payi_y),
-                    (255, 200, 0),
-                    2,
-                )
+            aktif_etiket = "HAZIR"
+            aktif_renk = (0, 255, 0)
 
             if not duraklatildi:
-                kare = bulucu.elleri_bul(kare, cizim_yap=cizim_goster)
-                koordinatlar = bulucu.pozisyon_bul(kare)
-                parmak_kodu = parmak_durumlari_bul(koordinatlar) if len(koordinatlar) >= 21 else ""
+                # Yeni kamera karesi geldiğinde MediaPipe çalıştır; ara 60 Hz karelerde yumuşat
+                if kare_no != son_islenen_kare_no:
+                    son_islenen_kare_no = kare_no
+                    kare = bulucu.elleri_bul(
+                        kare, cizim_yap=cizim_goster, islem_genislik=islem_genislik
+                    )
+                    son_koordinatlar = bulucu.pozisyon_bul_hassas(kare)
+                koordinatlar = son_koordinatlar
 
-                # Her iki modda da yumruk (mod_gecis_kodu) sabit tutulursa mod değiştir
-                mod_gecis_aktif = False
-                if parmak_kodu:
-                    mod_durumu = mod_tetikleyici.guncelle(parmak_kodu, simdi)
-                    if mod_durumu.tetiklendi:
-                        mod = "fare" if mod == "komut" else "komut"
-                        onceki_x, onceki_y = None, None
-                        onceki_el_x, onceki_el_y = None, None
+                if len(koordinatlar) >= 21:
+                    kayip_kare_sayaci = 0
+                    parmak_kodu = parmak_durumlari_bul(koordinatlar)
+                    ham_davranis = dinamik_durum_belirle(
+                        parmak_kodu,
+                        komut_yoneticisi.eslesmeler,
+                        imlec_durdurma_kodu=imlec_durdurma_kodu,
+                        kaydirma_kodu=kaydirma_kodu,
+                        onceki_davranis=durum_filtresi.mevcut,
+                    )
+                    # Sürükleme aktifken el şekli değişse bile parmak bırakılana kadar kesme
+                    davranis = "fare" if fare.sol_basili else durum_filtresi.guncelle(ham_davranis)
+
+                    if davranis == "komut":
+                        fare.sol_birak()
+                        gizli_ekran.sifirla()
+                        lazer_isaret.sifirla()
+                        kayan_ekran.sifirla()
+                        touchpad.sifirla()
+                        kaydirma_motoru.sifirla()
                         tiklama.sifirla()
-                        komut_yoneticisi.sifirla()
-                        print(f"[MOD] Yeni mod: {mod.upper()}")
-                        mod_gecis_aktif = True
-                    elif mod_durumu.komut_adi and not mod_durumu.beklemede:
-                        hedef_mod_metni = (
-                            "FARE MODUNA GECILIYOR..."
-                            if mod == "komut"
-                            else "KOMUT MODUNA GECILIYOR..."
-                        )
-                        _ilerleme_cubugu_ciz(kare, hedef_mod_metni, mod_durumu.ilerleme)
-                        mod_gecis_aktif = True
-                else:
-                    mod_tetikleyici.sifirla()
+                        hedef_koruma.sifirla()
+                        onceki_x, onceki_y = None, None
+                        gecis_bekleme_karesi = 2
+                        aktif_etiket = "KOMUT"
+                        aktif_renk = (0, 255, 180)
 
-                if mod == "komut":
-                    _komut_rehberi_ciz(kare, komut_yoneticisi.eslesmeler, mod_gecis_kodu)
-                    if parmak_kodu and not mod_gecis_aktif:
                         durum = komut_yoneticisi.guncelle(parmak_kodu, simdi)
-
                         if durum.tetiklendi and durum.hedef_komut is not None:
                             komutu_calistir(durum.hedef_komut)
-                            print(f"[KOMUT] Acildi: {durum.komut_adi}")
-
-                        if durum.beklemede:
-                            cv2.putText(
-                                kare,
-                                f"ACILDI: {durum.komut_adi}",
-                                (10, 62),
-                                cv2.FONT_HERSHEY_SIMPLEX,
-                                0.7,
-                                (0, 255, 140),
-                                2,
-                                cv2.LINE_AA,
-                            )
-                        elif durum.komut_adi:
+                            son_acilan_metin = f"ACILDI: {durum.komut_adi}"
+                            son_acilan_bitis = simdi + 2.5
+                            print(f"[KOMUT] {son_acilan_metin}")
+                        elif not durum.beklemede and durum.komut_adi:
                             _ilerleme_cubugu_ciz(
                                 kare, f"{durum.komut_adi} aciliyor...", durum.ilerleme
                             )
-                        elif durum.hareket_adi:
-                            cv2.putText(
-                                kare,
-                                f"Hareket: {durum.hareket_adi}",
-                                (10, 62),
-                                cv2.FONT_HERSHEY_SIMPLEX,
-                                0.6,
-                                (200, 220, 255),
-                                2,
-                                cv2.LINE_AA,
-                            )
-                    elif not parmak_kodu:
+
+                    elif davranis == "kaydirma":
+                        # 4 parmak (01111): elin dikey hareketiyle sayfa kaydır
+                        fare.sol_birak()
+                        gizli_ekran.sifirla()
+                        lazer_isaret.sifirla()
+                        kayan_ekran.sifirla()
+                        touchpad.sifirla()
+                        tiklama.sifirla()
                         komut_yoneticisi.sifirla()
+                        hedef_koruma.sifirla()
+                        onceki_x, onceki_y = None, None
+                        gecis_bekleme_karesi = 2
 
-                elif len(koordinatlar) > max(imlec_noktasi, 9) and not mod_gecis_aktif:
-                    kayip_kare_sayaci = 0
-                    imlec_x, imlec_y = (
-                        koordinatlar[imlec_noktasi][1],
-                        koordinatlar[imlec_noktasi][2],
-                    )
-                    x1, y1 = koordinatlar[8][1], koordinatlar[8][2]
-                    x2, y2 = koordinatlar[4][1], koordinatlar[4][2]
+                        kaydirma_miktari = kaydirma_motoru.guncelle(koordinatlar[9][2])
+                        if kaydirma_miktari != 0:
+                            fare.kaydir(kaydirma_miktari)
+                        if cizim_goster:
+                            _kaydirma_gostergesi_ciz(kare, koordinatlar[9][2], kaydirma_miktari)
 
-                    _, oran = kistirma_orani_hesapla(koordinatlar)
-                    tiklandi = tiklama.guncelle(oran)
+                        yon = (
+                            "YUKARI"
+                            if kaydirma_miktari > 0
+                            else ("ASAGI" if kaydirma_miktari < 0 else "HAZIR")
+                        )
+                        aktif_etiket = f"SAYFA KAYDIR ({yon})"
+                        aktif_renk = (255, 180, 0)
 
-                    imlec_kilitli = oran < sabitleme_orani or tiklama.basili
+                    elif davranis == "duraklat":
+                        fare.sol_birak()
+                        gizli_ekran.sifirla()
+                        lazer_isaret.sifirla()
+                        kayan_ekran.sifirla()
+                        touchpad.sifirla()
+                        kaydirma_motoru.sifirla()
+                        tiklama.sifirla()
+                        komut_yoneticisi.sifirla()
+                        hedef_koruma.sifirla()
+                        onceki_x, onceki_y = None, None
+                        gecis_bekleme_karesi = 2
+                        aktif_etiket = "IMLEC DURDU"
+                        aktif_renk = (0, 220, 255)
 
-                    if kontrol_tipi == "goreli":
-                        if onceki_x is None or onceki_y is None:
+                    else:
+                        # Dinamik fare + anında sol/çift tık + basılı tutarak sürükle-bırak
+                        komut_yoneticisi.sifirla()
+                        kaydirma_motoru.sifirla()
+                        aktif_etiket = "FARE"
+                        aktif_renk = (0, 255, 0)
+
+                        imlec_fx = koordinatlar[imlec_noktasi][1]
+                        imlec_fy = koordinatlar[imlec_noktasi][2]
+                        imlec_x, imlec_y = int(round(imlec_fx)), int(round(imlec_fy))
+                        govde_alt = (
+                            int(round(koordinatlar[6][1])),
+                            int(round(koordinatlar[6][2])),
+                        )
+                        govde_ust = (
+                            int(round(koordinatlar[7][1])),
+                            int(round(koordinatlar[7][2])),
+                        )
+                        bas_uc = (
+                            int(round(koordinatlar[4][1])),
+                            int(round(koordinatlar[4][2])),
+                        )
+
+                        _, oran, el_boyutu = isaret_govde_tik_orani(koordinatlar)
+
+                        if gecis_bekleme_karesi > 0:
+                            gecis_bekleme_karesi -= 1
                             onceki_x, onceki_y = fare.imlec_konumu()
-                        if not imlec_kilitli:
-                            fare_x, fare_y = goreli_imlec_guncelle(
-                                imlec_x,
-                                imlec_y,
-                                onceki_el_x,
-                                onceki_el_y,
-                                onceki_x,
-                                onceki_y,
-                                ekran_genislik,
-                                ekran_yukseklik,
-                                hassasiyet_yavas=hassasiyet_yavas,
-                                hassasiyet_hizli=hassasiyet_hizli,
-                                hiz_esigi_px=goreli_hiz_esigi_px,
-                                olu_bolge_px=olu_bolge_px,
+                            if kontrol_tipi == "lazer_isaret":
+                                lazer_isaret.guncelle(
+                                    koordinatlar[5][1],
+                                    koordinatlar[5][2],
+                                    imlec_fx,
+                                    imlec_fy,
+                                    el_boyutu,
+                                    gercek_genislik,
+                                    gercek_yukseklik,
+                                    ekran_genislik,
+                                    ekran_yukseklik,
+                                    dt=dt,
+                                    hareket_izni=False,
+                                )
+                            elif kontrol_tipi == "gizli_ekran":
+                                gizli_ekran.guncelle(
+                                    imlec_fx,
+                                    imlec_fy,
+                                    gercek_genislik,
+                                    gercek_yukseklik,
+                                    ekran_genislik,
+                                    ekran_yukseklik,
+                                    dt=dt,
+                                    hareket_izni=False,
+                                )
+                            elif kontrol_tipi == "kayan_ekran":
+                                kayan_ekran.guncelle(
+                                    imlec_fx,
+                                    imlec_fy,
+                                    onceki_x,
+                                    onceki_y,
+                                    ekran_genislik,
+                                    ekran_yukseklik,
+                                    dt=dt,
+                                    hareket_izni=False,
+                                    el_boyutu_px=el_boyutu,
+                                )
+                            else:
+                                touchpad.guncelle(
+                                    imlec_fx,
+                                    imlec_fy,
+                                    onceki_x,
+                                    onceki_y,
+                                    gercek_genislik,
+                                    gercek_yukseklik,
+                                    ekran_genislik,
+                                    ekran_yukseklik,
+                                    hareket_izni=False,
+                                    el_boyutu_px=el_boyutu,
+                                )
+                        else:
+                            surukleme_aktif_once = (
+                                fare.sol_basili and (simdi - basma_zamani) >= surukleme_baslama_sn
                             )
-                            onceki_x, onceki_y = fare_x, fare_y
-                            fare.tasi(fare_x, fare_y)
-                        onceki_el_x, onceki_el_y = float(imlec_x), float(imlec_y)
-                    elif not imlec_kilitli or onceki_x is None:
-                        hedef_x, hedef_y = koordinat_esle(
-                            imlec_x,
-                            imlec_y,
-                            gercek_genislik,
-                            gercek_yukseklik,
-                            ekran_genislik,
-                            ekran_yukseklik,
-                            cerceve_payi_x=cerceve_payi_x,
-                            cerceve_payi_y=cerceve_payi_y,
-                        )
-                        fare_x, fare_y = imlec_yumusat(
-                            hedef_x,
-                            hedef_y,
-                            onceki_x,
-                            onceki_y,
-                            min_alpha=min_alpha,
-                            max_alpha=max_alpha,
-                            hiz_esigi_px=hiz_esigi_px,
-                            olu_bolge_px=olu_bolge_px,
-                        )
-                        onceki_x, onceki_y = fare_x, fare_y
-                        fare.tasi(fare_x, fare_y)
+                            yeni_basti = tiklama.guncelle(
+                                oran,
+                                ozel_birak_orani=(
+                                    surukleme_birak_orani if surukleme_aktif_once else None
+                                ),
+                            )
 
-                    if tiklandi:
-                        fare.sol_tik()
+                            if yeni_basti:
+                                if onceki_x is None or onceki_y is None:
+                                    onceki_x, onceki_y = fare.imlec_konumu()
+                                # Baş parmak gövdeye çarparken oluşan parmak kaymasını geri al
+                                onceki_x, onceki_y = hedef_koruma.kararli_hedef_bul(
+                                    simdi, onceki_x, onceki_y
+                                )
+                                tik_x, tik_y, cift_mi = cift_tik_capasi.tik_coz(
+                                    onceki_x, onceki_y, simdi
+                                )
+                                onceki_x, onceki_y = tik_x, tik_y
+                                fare.tasi(tik_x, tik_y)
+                                if cift_mi:
+                                    # Çift tık asla taşımaya geçmez: doğrudan anlık 2. sol tık at
+                                    fare.sol_birak()
+                                    fare.sol_tik()
+                                    cubuk_kilidi_x = None
+                                    son_tik_etiketi = "CIFT TIK!"
+                                else:
+                                    fare.sol_bas()
+                                    basma_zamani = simdi
+                                    cubuk_kilidi_x = (
+                                        tik_x
+                                        if sag_kaydirma_cubugu_bolgesinde_mi(
+                                            tik_x, ekran_genislik, cubuk_kilit_genisligi_px
+                                        )
+                                        else None
+                                    )
+                                    son_tik_etiketi = "SOL TIK!"
+                                son_tik_bitis = simdi + 0.25
 
-                    if cizim_goster:
-                        imlec_rengi = (0, 255, 255) if imlec_kilitli else (255, 180, 0)
-                        cv2.circle(kare, (imlec_x, imlec_y), 9, imlec_rengi, cv2.FILLED)
+                            if not tiklama.basili and fare.sol_basili:
+                                fare.sol_birak()
+                                cubuk_kilidi_x = None
 
-                        tik_rengi = (0, 255, 0) if tiklama.basili else (255, 0, 255)
-                        cv2.circle(kare, (x1, y1), 7, tik_rengi, cv2.FILLED)
-                        cv2.circle(kare, (x2, y2), 7, tik_rengi, cv2.FILLED)
-                        cv2.line(kare, (x1, y1), (x2, y2), tik_rengi, 2)
+                            surukleme_aktif = (
+                                fare.sol_basili and (simdi - basma_zamani) >= surukleme_baslama_sn
+                            )
 
-                        cv2.putText(
-                            kare,
-                            f"Oran: {oran:.2f} {'[TIK]' if tiklama.basili else ''}",
-                            (10, 62),
-                            cv2.FONT_HERSHEY_SIMPLEX,
-                            0.6,
-                            tik_rengi,
-                            2,
-                        )
+                            # Kısa tık ve tıklama sonrası 4 kare boyunca hedef pikseli koru
+                            kisa_tik_kilidi = (not surukleme_aktif) and (
+                                fare.sol_basili or tiklama.kilit_aktif
+                            )
+                            imlec_kilitli = kisa_tik_kilidi or (
+                                (not surukleme_aktif)
+                                and sabitleme_orani > 0.0
+                                and tiklama.filtreli_oran < sabitleme_orani
+                            )
+
+                            # Baş parmak gövdeye yaklaşırken (0.40 -> 0.27) erken stabilizasyon
+                            yaklasim_aralik = max(
+                                tiklama_yaklasim_baslangic - tiklama_basla_orani, 0.05
+                            )
+                            tik_yaklasimi = (
+                                max(
+                                    0.0,
+                                    min(
+                                        1.0,
+                                        (tiklama_yaklasim_baslangic - tiklama.filtreli_oran)
+                                        / yaklasim_aralik,
+                                    ),
+                                )
+                                if not surukleme_aktif
+                                else 0.0
+                            )
+
+                            if kontrol_tipi == "lazer_isaret":
+                                fare_x, fare_y = lazer_isaret.guncelle(
+                                    koordinatlar[5][1],
+                                    koordinatlar[5][2],
+                                    imlec_fx,
+                                    imlec_fy,
+                                    el_boyutu,
+                                    gercek_genislik,
+                                    gercek_yukseklik,
+                                    ekran_genislik,
+                                    ekran_yukseklik,
+                                    dt=dt,
+                                    hareket_izni=not imlec_kilitli,
+                                    tiklama_yaklasimi=tik_yaklasimi,
+                                )
+                                if surukleme_aktif and cubuk_kilidi_x is not None:
+                                    fare_x = cubuk_kilidi_x
+                                if not imlec_kilitli:
+                                    onceki_x, onceki_y = fare_x, fare_y
+                                    hedef_koruma.kaydet(
+                                        simdi, fare_x, fare_y, tiklama.filtreli_oran
+                                    )
+                                    fare.tasi(fare_x, fare_y)
+                                if cizim_goster:
+                                    lx1, ly1, lx2, ly2 = lazer_isaret.aktif_alan_pikselleri(
+                                        gercek_genislik, gercek_yukseklik
+                                    )
+                                    cv2.rectangle(kare, (lx1, ly1), (lx2, ly2), (255, 200, 0), 1)
+                                    hedef_pt = lazer_isaret.son_isaret_noktasi
+                                    if hedef_pt is not None:
+                                        hx, hy = int(round(hedef_pt[0])), int(round(hedef_pt[1]))
+                                        lazer_renk = (
+                                            (0, 255, 140)
+                                            if tik_yaklasimi >= 0.35
+                                            else (0, 255, 255)
+                                        )
+                                        cv2.line(kare, (imlec_x, imlec_y), (hx, hy), lazer_renk, 1)
+                                        cv2.circle(kare, (hx, hy), 6, lazer_renk, 2)
+                            elif kontrol_tipi == "gizli_ekran":
+                                fare_x, fare_y = gizli_ekran.guncelle(
+                                    imlec_fx,
+                                    imlec_fy,
+                                    gercek_genislik,
+                                    gercek_yukseklik,
+                                    ekran_genislik,
+                                    ekran_yukseklik,
+                                    dt=dt,
+                                    hareket_izni=not imlec_kilitli,
+                                )
+                                if surukleme_aktif and cubuk_kilidi_x is not None:
+                                    fare_x = cubuk_kilidi_x
+                                if not imlec_kilitli:
+                                    onceki_x, onceki_y = fare_x, fare_y
+                                    hedef_koruma.kaydet(
+                                        simdi, fare_x, fare_y, tiklama.filtreli_oran
+                                    )
+                                    fare.tasi(fare_x, fare_y)
+                                if cizim_goster:
+                                    gx1, gy1, gx2, gy2 = gizli_ekran.aktif_alan_pikselleri(
+                                        gercek_genislik, gercek_yukseklik
+                                    )
+                                    cv2.rectangle(kare, (gx1, gy1), (gx2, gy2), (255, 200, 0), 1)
+                            elif kontrol_tipi == "kayan_ekran":
+                                if onceki_x is None or onceki_y is None:
+                                    onceki_x, onceki_y = fare.imlec_konumu()
+                                # Tıklamaya yaklaşırken kilitlemeden hafifçe dengele
+                                ekstra_yavaslatma = (
+                                    0.65
+                                    if (
+                                        not surukleme_aktif
+                                        and tiklama.filtreli_oran < tiklama_yavaslatma_orani
+                                    )
+                                    else 1.0
+                                )
+                                parmak_egimi = parmak_egimi_hesapla(koordinatlar)
+                                fare_x, fare_y = kayan_ekran.guncelle(
+                                    imlec_fx,
+                                    imlec_fy,
+                                    onceki_x,
+                                    onceki_y,
+                                    ekran_genislik,
+                                    ekran_yukseklik,
+                                    dt=dt,
+                                    hareket_izni=not imlec_kilitli,
+                                    el_boyutu_px=el_boyutu,
+                                    ekstra_yavaslatma=ekstra_yavaslatma,
+                                    parmak_egimi=parmak_egimi,
+                                )
+                                if surukleme_aktif and cubuk_kilidi_x is not None:
+                                    fare_x = cubuk_kilidi_x
+                                if not imlec_kilitli:
+                                    onceki_x, onceki_y = fare_x, fare_y
+                                    hedef_koruma.kaydet(
+                                        simdi, fare_x, fare_y, tiklama.filtreli_oran
+                                    )
+                                    fare.tasi(fare_x, fare_y)
+                                if cizim_goster:
+                                    sinir = kayan_ekran.kutu_sinirlari()
+                                    if sinir is not None:
+                                        cv2.rectangle(
+                                            kare,
+                                            (int(sinir[0]), int(sinir[1])),
+                                            (int(sinir[2]), int(sinir[3])),
+                                            (255, 200, 0),
+                                            1,
+                                        )
+                            elif kontrol_tipi == "goreli":
+                                if onceki_x is None or onceki_y is None:
+                                    onceki_x, onceki_y = fare.imlec_konumu()
+                                parmak_egimi = parmak_egimi_hesapla(koordinatlar)
+                                fare_x, fare_y, (itme_x, itme_y) = touchpad.guncelle(
+                                    imlec_fx,
+                                    imlec_fy,
+                                    onceki_x,
+                                    onceki_y,
+                                    gercek_genislik,
+                                    gercek_yukseklik,
+                                    ekran_genislik,
+                                    ekran_yukseklik,
+                                    hareket_izni=not imlec_kilitli,
+                                    el_boyutu_px=el_boyutu,
+                                    parmak_egimi=parmak_egimi,
+                                )
+                                if not imlec_kilitli:
+                                    onceki_x, onceki_y = fare_x, fare_y
+                                    hedef_koruma.kaydet(
+                                        simdi, fare_x, fare_y, tiklama.filtreli_oran
+                                    )
+                                    fare.tasi(fare_x, fare_y)
+                                    _kenar_itme_gostergesi_ciz(kare, itme_x, itme_y)
+                            elif not imlec_kilitli or onceki_x is None:
+                                hedef_x, hedef_y = koordinat_esle(
+                                    imlec_fx,
+                                    imlec_fy,
+                                    gercek_genislik,
+                                    gercek_yukseklik,
+                                    ekran_genislik,
+                                    ekran_yukseklik,
+                                    cerceve_payi_x=cerceve_payi_x,
+                                    cerceve_payi_y=cerceve_payi_y,
+                                )
+                                fare_x, fare_y = imlec_yumusat(
+                                    hedef_x,
+                                    hedef_y,
+                                    onceki_x,
+                                    onceki_y,
+                                    min_alpha=min_alpha,
+                                    max_alpha=max_alpha,
+                                    hiz_esigi_px=hiz_esigi_px,
+                                    olu_bolge_px=olu_bolge_px,
+                                )
+                                onceki_x, onceki_y = fare_x, fare_y
+                                hedef_koruma.kaydet(simdi, fare_x, fare_y, tiklama.filtreli_oran)
+                                fare.tasi(fare_x, fare_y)
+
+                            if cizim_goster:
+                                tik_gorunur = tiklama.basili or simdi < son_tik_bitis
+                                if surukleme_aktif:
+                                    imlec_rengi = (0, 140, 255)
+                                    aktif_etiket = (
+                                        "CUBUK TASI" if cubuk_kilidi_x is not None else "TASIYOR"
+                                    )
+                                    aktif_renk = (0, 140, 255)
+                                elif tik_gorunur:
+                                    imlec_rengi = (0, 255, 0)
+                                    aktif_etiket = son_tik_etiketi
+                                    aktif_renk = (0, 255, 0)
+                                elif tik_yaklasimi >= 0.35 or imlec_kilitli:
+                                    imlec_rengi = (0, 255, 180)
+                                    aktif_etiket = "HEDEF KILIT"
+                                    aktif_renk = (0, 255, 180)
+                                    cv2.circle(kare, (imlec_x, imlec_y), 15, (0, 255, 180), 2)
+                                elif (
+                                    kontrol_tipi == "kayan_ekran" and kayan_ekran.nisan_aktif
+                                ) or (kontrol_tipi == "lazer_isaret" and lazer_isaret.nisan_aktif):
+                                    imlec_rengi = (255, 255, 0)
+                                    aktif_etiket = "NISAN"
+                                    aktif_renk = (255, 255, 0)
+                                    cv2.circle(kare, (imlec_x, imlec_y), 16, (255, 255, 0), 1)
+                                else:
+                                    imlec_rengi = (255, 180, 0)
+
+                                cv2.circle(
+                                    kare,
+                                    (imlec_x, imlec_y),
+                                    13 if (tik_gorunur or surukleme_aktif) else 9,
+                                    imlec_rengi,
+                                    cv2.FILLED,
+                                )
+                                tik_rengi = (
+                                    (0, 140, 255)
+                                    if surukleme_aktif
+                                    else ((0, 255, 0) if tik_gorunur else (255, 0, 255))
+                                )
+                                cv2.line(kare, govde_alt, govde_ust, tik_rengi, 4)
+                                cv2.circle(kare, bas_uc, 7, tik_rengi, cv2.FILLED)
+                                cv2.putText(
+                                    kare,
+                                    f"Govde: {tiklama.filtreli_oran:.2f}",
+                                    (gercek_genislik - 155, 28),
+                                    cv2.FONT_HERSHEY_SIMPLEX,
+                                    0.55,
+                                    tik_rengi,
+                                    2,
+                                    cv2.LINE_AA,
+                                )
                 else:
                     kayip_kare_sayaci += 1
+                    komut_yoneticisi.sifirla()
                     if kayip_kare_sayaci >= el_kayip_toleransi:
+                        fare.sol_birak()
                         onceki_x, onceki_y = None, None
-                        onceki_el_x, onceki_el_y = None, None
+                        hedef_koruma.sifirla()
+                        durum_filtresi.sifirla("duraklat")
+                        gizli_ekran.sifirla()
+                        lazer_isaret.sifirla()
+                        kayan_ekran.sifirla()
+                        touchpad.sifirla()
+                        kaydirma_motoru.sifirla()
                         tiklama.sifirla()
 
-            fps = 1.0 / max(simdi - onceki_zaman, 1e-6)
+            if cizim_goster:
+                _komut_rehberi_ciz(
+                    kare, komut_yoneticisi.eslesmeler, imlec_durdurma_kodu, kaydirma_kodu
+                )
+
+            if simdi < son_acilan_bitis and son_acilan_metin:
+                cv2.putText(
+                    kare,
+                    son_acilan_metin,
+                    (10, 58),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 255, 140),
+                    2,
+                    cv2.LINE_AA,
+                )
+
+            anlik_fps = 1.0 / max(simdi - onceki_zaman, 1e-6)
+            fps_yumusak = fps_yumusak * 0.85 + min(anlik_fps, float(hedef_fps)) * 0.15
             onceki_zaman = simdi
 
-            mod_etiketi = "KOMUT MODU" if mod == "komut" else "FARE MODU"
             durum_metni = (
-                "DURAKLATILDI" if duraklatildi else f"{mod_etiketi} | FPS: {int(fps)} | m:Mod"
+                "DURAKLATILDI" if duraklatildi else f"{aktif_etiket} | FPS: {int(fps_yumusak)}"
             )
-            durum_rengi = (
-                (0, 165, 255)
-                if duraklatildi
-                else ((0, 255, 180) if mod == "komut" else (0, 255, 0))
-            )
+            durum_rengi = (0, 165, 255) if duraklatildi else aktif_renk
             cv2.putText(
                 kare,
                 durum_metni,
                 (10, 28),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.65,
+                0.7,
                 durum_rengi,
                 2,
                 cv2.LINE_AA,
@@ -364,22 +865,22 @@ def main() -> None:
                 break
             if tus == ord("p"):
                 duraklatildi = not duraklatildi
+                fare.sol_birak()
                 onceki_x, onceki_y = None, None
-                onceki_el_x, onceki_el_y = None, None
+                hedef_koruma.sifirla()
+                durum_filtresi.sifirla("duraklat")
+                gizli_ekran.sifirla()
+                lazer_isaret.sifirla()
+                kayan_ekran.sifirla()
+                touchpad.sifirla()
+                kaydirma_motoru.sifirla()
                 tiklama.sifirla()
                 komut_yoneticisi.sifirla()
-                mod_tetikleyici.sifirla()
             if tus == ord("d"):
                 cizim_goster = not cizim_goster
-            if tus == ord("m"):
-                mod = "fare" if mod == "komut" else "komut"
-                onceki_x, onceki_y = None, None
-                onceki_el_x, onceki_el_y = None, None
-                tiklama.sifirla()
-                komut_yoneticisi.sifirla()
-                mod_tetikleyici.sifirla()
     finally:
-        kamera.release()
+        fare.sol_birak()
+        yakalayici.kapat()
         bulucu.kapat()
         cv2.destroyAllWindows()
 

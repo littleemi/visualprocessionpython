@@ -1,15 +1,28 @@
 # Visual Procession Python
 
-Kamera görüntüsü üzerinden gerçek zamanlı el takibi (MediaPipe Hands + OpenCV) ile bilgisayar faresini kontrol eden Python projesi.
+Kamera görüntüsü üzerinden gerçek zamanlı el takibi (MediaPipe Hands + OpenCV) ile bilgisayar faresini, hassas nişan almayı, sayfa kaydırmayı, tutup taşımayı ve uygulama kısayollarını mod değiştirmeden dinamik olarak kontrol eden Python projesi.
 
-## Özellikler
+## El Hareketleri Hızlı Rehberi
 
-- Hafif MediaPipe Hands (`model_complexity=0`) ve düşük gecikmeli kamera yakalama (`CAP_DSHOW`)
-- Windows'ta doğrudan Win32 API (`SistemFaresi`) ile sıfır gecikmeli fare kontrolü (diğer sistemlerde PyAutoGUI)
-- Avuç merkezi (`landmark 9`) tabanlı imleç hareketi, ölü bölge ve hıza duyarlı uyarlanabilir yumuşatma
-- Histerezisli ve 2 kare onaylı baş parmak–işaret parmağı kıstırma tıklaması + tıklama anında imleç kilitleme
-- `configs/ayarlar.json` üzerinden tüm parametrelerin yönetimi
-- GitHub Actions CI (`ruff` lint/format + `unittest` birim testleri)
+| Hareket | İşlev |
+| :--- | :--- |
+| **İşaret Parmağı (Lazer İşaretçi)** | Kolu oynatmadan parmağını doğrulttuğun yere (`5 → 8` ışını + One-Euro Filter) imleç doğrudan gider |
+| **Baş Parmak → İşaret Gövdesi (`6–7`)** | Kısa dokun-çek: **Sol Tık** / 2 dokun-çek: **Çift Tık** (3 karelik hedef korumalı `CiftTikCapasi`) |
+| **Gövdeye Değdirip Tut (`0.55 sn`)** | **Tutup Taşıma (`TASIYOR`)** — sağ kaydırma çubuğunda otomatik X-kilidi (`CUBUK TASI`) |
+| **4 Parmak Açık (`01111`)** | **Sayfa Kaydırma (`SAYFA KAYDIR`)** — elini aşağı/yukarı oynatarak akıcı scroll |
+| **Açık Avuç (`11111`)** | İmleci anında durdurur (`IMLEC DURDU`) |
+| **Barış (`01100`)** | YouTube açar |
+| **3 Parmak (`01110`)** | Spotify Web açar |
+| **Rock (`01001`)** | Hesap Makinesi açar |
+| **Telefon (`10001`)** | Not Defteri açar |
+
+*Tüm eşikler, hassasiyetler ve hareket → uygulama/site eşleşmeleri `configs/ayarlar.json` dosyasından özelleştirilebilir.*
+
+## Teknik Mimari ve Optimizasyonlar
+
+- **Performans:** MediaPipe Lite (`model_complexity=0`), DirectShow (`CAP_DSHOW`), tek-geçişli alt-piksel (`float`) landmark çıkarımı ve Windows'ta sıfır gecikmeli Win32 API (`SistemFaresi`).
+- **Kararlılık:** Normalize `0..1` uzayda `OneEuroFiltre`, tek karelik hayalet sıçrama koruması (outlier clamp), 3 karelik `DurumKararlilikFiltresi` ve `CiftTikCapasi` (Windows 4 px çift tık uyumu).
+- **Mühendislik Standartları:** `pyproject.toml` (`ruff` lint/format + `pytest`), `requirements.txt` / `requirements-dev.txt`, GitHub Actions CI ve PR şablonu.
 
 ## Kurulum
 
@@ -19,26 +32,15 @@ python -m venv venv
 pip install -r requirements.txt -r requirements-dev.txt
 ```
 
-## Çalıştırma ve Hızlı Kontrol
-
-Windows'ta tek tıkla (veya terminalden):
+## Çalıştırma ve Doğrulama
 
 ```powershell
-.\calistir.bat         # Lint (varsa) + Testler + Kamera uygulamasini baslatir
-.\calistir.bat test    # Sadece lint (varsa) ve birim testlerini calistirir
+.\calistir.bat         # Lint + Testler + Kamera uygulamasini baslatir
+.\calistir.bat test    # Sadece lint ve birim testlerini calistirir
 .\calistir.bat lint    # Sadece ruff lint ve format kontrolu yapar
 ```
 
-Doğrudan Python ile çalıştırma:
-
-```powershell
-python -m src.kamera
-```
-
-Kısayollar:
-- `p`: Fare kontrolünü duraklat / devam ettir
-- `d`: İskelet ve işaret çizimlerini aç / kapat (ekstra FPS için)
-- `q`: Uygulamadan çık
+Uygulama kısayolları: `p` (Duraklat) · `d` (Çizim/Rehber aç-kapat) · `q` (Çıkış)
 
 ## Kod Kalitesi ve Testler
 
@@ -46,17 +48,10 @@ Kısayollar:
 ruff check .
 ruff format --check .
 python -m unittest discover -s tests -v
+pytest -v
 ```
 
-Otomatik formatlama için:
-
-```powershell
-ruff check --fix .
-ruff format .
-```
-
-## Takım İş Akışı ve PR Kuralları (Emir & Korkut)
+## Takım İş Akışı (Emir & Korkut)
 
 - `main`: Sadece GitHub Actions CI'dan geçen ve ekip arkadaşının onayladığı Pull Request'ler ile güncellenir.
 - `emir-gelistirme` / `korkut-gelistirme`: Haftalık geliştirme dalları.
-- Her hafta sonunda kendi dalından `main` dalına PR açılır; PR şablonundaki kontrol listesi tamamlanıp inceleme sonrası birleştirilir.
