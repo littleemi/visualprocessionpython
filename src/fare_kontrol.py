@@ -19,7 +19,7 @@ VARSAYILAN_AYARLAR: dict[str, Any] = {
         "genislik": 640,
         "yukseklik": 360,
         "hedef_fps": 60,
-        "islem_genislik": 480,
+        "islem_genislik": 416,
         "cizim_goster": True,
     },
     "el_takibi": {
@@ -31,28 +31,31 @@ VARSAYILAN_AYARLAR: dict[str, Any] = {
     "fare_kontrol": {
         "kontrol_tipi": "lazer_isaret",
         "imlec_noktasi": 8,
-        "ekran_sol_pay": 0.2,
-        "ekran_sag_pay": 0.2,
-        "ekran_ust_pay": 0.18,
-        "ekran_alt_pay": 0.2,
-        "lazer_uzatma_x": 3.6,
-        "lazer_uzatma_y": 3.8,
-        "lazer_dikey_ofset_orani": 0.36,
+        "ekran_sol_pay": 0.24,
+        "ekran_sag_pay": 0.24,
+        "ekran_ust_pay": 0.25,
+        "ekran_alt_pay": 0.25,
+        "lazer_uzatma_x": 2.6,
+        "lazer_uzatma_y": 3.0,
+        "lazer_dikey_ofset_orani": 0.34,
         "lazer_kose_guclendirme": 0.25,
-        "lazer_kose_stabilizasyon": 0.58,
-        "lazer_on_filtre_cutoff": 1.6,
-        "lazer_on_filtre_beta": 2.5,
-        "lazer_nisan_hiz_px_sn": 260.0,
-        "lazer_nisan_cikis_px_sn": 520.0,
-        "lazer_nisan_carpan": 0.28,
+        "lazer_kose_stabilizasyon": 0.45,
+        "lazer_on_filtre_cutoff": 0.0,
+        "lazer_on_filtre_beta": 0.0,
+        "lazer_nisan_hiz_px_sn": 180.0,
+        "lazer_nisan_cikis_px_sn": 320.0,
+        "lazer_nisan_carpan": 0.55,
+        "lazer_ongoru_sn": 0.0,
+        "lazer_titreme_yaricap_px": 4.5,
+        "lazer_yumusak_gecis_px": 14.0,
         "cerceve_payi_x": 60,
         "cerceve_payi_y": 40,
         "kutu_genislik_orani": 1.12,
         "kutu_yukseklik_orani": 0.68,
         "kutu_overscan": 0.08,
-        "filtre_min_cutoff": 0.75,
-        "filtre_beta": 3.2,
-        "ekran_olu_bolge_px": 2.2,
+        "filtre_min_cutoff": 0.85,
+        "filtre_beta": 4.2,
+        "ekran_olu_bolge_px": 2.0,
         "nisan_hiz_esigi_px_sn": 160.0,
         "nisan_cikis_hiz_px_sn": 340.0,
         "nisan_carpan": 0.6,
@@ -78,54 +81,34 @@ VARSAYILAN_AYARLAR: dict[str, Any] = {
         "egim_esik_x": 0.48,
         "egim_esik_y_asagi": 0.18,
         "egim_itme_hizi_px": 34.0,
-        "tiklama_basla_orani": 0.27,
-        "tiklama_birak_orani": 0.29,
-        "surukleme_birak_orani": 0.33,
-        "surukleme_baslama_sn": 0.6,
+        "tiklama_basla_orani": 0.24,
+        "tiklama_birak_orani": 0.265,
+        "surukleme_birak_orani": 0.31,
+        "surukleme_baslama_sn": 0.55,
         "tiklama_sabitleme_orani": 0.0,
         "tiklama_onay_karesi": 1,
-        "tiklama_oran_filtre_alpha": 0.98,
-        "tiklama_sonrasi_kilit_karesi": 4,
-        "tiklama_yaklasim_baslangic": 0.4,
-        "tiklama_hedef_guvenli_oran": 0.34,
+        "tiklama_oran_filtre_alpha": 0.9,
+        "tiklama_sonrasi_kilit_karesi": 3,
+        "tiklama_yaklasim_baslangic": 0.36,
+        "tiklama_hedef_guvenli_oran": 0.32,
         "tiklama_hedef_pencere_sn": 0.18,
-        "cift_tik_penceresi_sn": 0.6,
-        "cift_tik_yaricap_px": 65.0,
+        "cift_tik_penceresi_sn": 0.65,
+        "cift_tik_yaricap_px": 70.0,
         "uc_tik_penceresi_sn": 0.75,
         "cubuk_kilit_genisligi_px": 36,
         "kaydirma_hassasiyet": 10.5,
         "kaydirma_olu_bolge_px": 1.0,
-        "durum_kararlilik_karesi": 3,
+        "durum_kararlilik_karesi": 4,
         "el_kayip_tolerans_karesi": 6,
         "failsafe": True,
     },
     "komutlar": {
+        "aktif": False,
         "tutma_suresi_sn": 0.65,
         "bekleme_suresi_sn": 2.5,
         "imlec_durdurma_kodu": "11111",
         "kaydirma_kodu": "01111",
-        "eslesmeler": {
-            "01100": {
-                "ad": "YouTube",
-                "tur": "url",
-                "hedef": "https://www.youtube.com",
-            },
-            "01110": {
-                "ad": "Spotify Web",
-                "tur": "url",
-                "hedef": "https://open.spotify.com",
-            },
-            "01001": {
-                "ad": "Hesap Makinesi",
-                "tur": "uygulama",
-                "hedef": "calc.exe",
-            },
-            "10001": {
-                "ad": "Not Defteri",
-                "tur": "uygulama",
-                "hedef": "notepad.exe",
-            },
-        },
+        "eslesmeler": {},
     },
 }
 
@@ -920,32 +903,36 @@ class HedefKorumaTamponu:
 
 
 class LazerIsaretMotoru:
-    """Ön-filtreli, köşe stabilizasyonlu ve kararlı mikro-nişan destekli lazer işaretçi motoru.
+    """Sürekli akışlı, titreşimsiz ve tek-aşama One-Euro lazer işaretçi motoru.
 
-    Kök (5) ve uç (8) noktaları lazer uzatmasından ÖNCE ön-filtrelenir; küçük hedeflerde
-    yavaşladığında yumuşak hızlı otomatik mikro-nişan (0.28x hassasiyet) ve baş parmak
-    yaklaşımında yüksek sönümleme devreye girerek isabetli tıklama sağlar.
+    Ani mod sıçramaları ve gürültü büyüten öngörüler olmadan, kararlı parmak ekseni (5-7-8),
+    sakinleştirilmiş el ölçeği, tek-kare sıçrama koruması ve yumuşak titreme çapasıyla
+    hem dururken hem oynatırken pürüzsüz kontrol sağlar.
     """
 
     def __init__(
         self,
-        sol_pay: float = 0.2,
-        sag_pay: float = 0.2,
-        ust_pay: float = 0.18,
-        alt_pay: float = 0.2,
-        lazer_uzatma_x: float = 3.6,
-        lazer_uzatma_y: float = 3.8,
-        dikey_ofset_orani: float = 0.36,
+        sol_pay: float = 0.24,
+        sag_pay: float = 0.24,
+        ust_pay: float = 0.25,
+        alt_pay: float = 0.25,
+        lazer_uzatma_x: float = 2.6,
+        lazer_uzatma_y: float = 3.0,
+        dikey_ofset_orani: float = 0.34,
         kose_guclendirme: float = 0.25,
-        kose_stabilizasyon: float = 0.58,
-        on_filtre_cutoff: float = 1.6,
-        on_filtre_beta: float = 2.5,
-        nisan_hiz_px_sn: float = 260.0,
-        nisan_cikis_px_sn: float = 520.0,
-        nisan_carpan: float = 0.28,
-        filtre_min_cutoff: float = 0.75,
-        filtre_beta: float = 3.2,
-        olu_bolge_px: float = 2.2,
+        kose_stabilizasyon: float = 0.45,
+        on_filtre_cutoff: float = 0.0,
+        on_filtre_beta: float = 0.0,
+        nisan_hiz_px_sn: float = 180.0,
+        nisan_cikis_px_sn: float = 320.0,
+        nisan_carpan: float = 0.55,
+        ongoru_sn: float = 0.0,
+        titreme_yaricap_px: float = 4.5,
+        yumusak_gecis_px: float = 14.0,
+        referans_el_boyutu_px: float = 90.0,
+        filtre_min_cutoff: float = 0.85,
+        filtre_beta: float = 4.2,
+        olu_bolge_px: float = 2.0,
     ) -> None:
         self.sol_pay = max(0.0, min(0.4, sol_pay))
         self.sag_pay = max(0.0, min(0.4, sag_pay))
@@ -959,30 +946,43 @@ class LazerIsaretMotoru:
         self.nisan_hiz_px_sn = max(20.0, nisan_hiz_px_sn)
         self.nisan_cikis_px_sn = max(self.nisan_hiz_px_sn + 40.0, nisan_cikis_px_sn)
         self.nisan_carpan = max(0.15, min(1.0, nisan_carpan))
+        self.ongoru_sn = max(0.0, min(0.04, ongoru_sn))
+        self.titreme_yaricap_px = max(0.0, titreme_yaricap_px)
+        self.yumusak_gecis_px = max(self.titreme_yaricap_px + 2.0, yumusak_gecis_px)
+        self.referans_el_boyutu_px = max(20.0, referans_el_boyutu_px)
         self._taban_min_cutoff = max(0.05, filtre_min_cutoff)
         self._taban_beta = max(0.0, filtre_beta)
         self.olu_bolge_px = max(0.0, olu_bolge_px)
+        self._on_filtre_aktif = on_filtre_cutoff > 0.0
 
-        # Lazer uzatması öncesinde normalize kök (5) ve uç (8) ön-filtreleri
-        self._kok_fx = OneEuroFiltre(min_cutoff=on_filtre_cutoff, beta=on_filtre_beta)
-        self._kok_fy = OneEuroFiltre(min_cutoff=on_filtre_cutoff, beta=on_filtre_beta)
-        self._uc_fx = OneEuroFiltre(min_cutoff=on_filtre_cutoff, beta=on_filtre_beta)
-        self._uc_fy = OneEuroFiltre(min_cutoff=on_filtre_cutoff, beta=on_filtre_beta)
+        of_cut = max(0.1, on_filtre_cutoff)
+        of_beta = max(0.0, on_filtre_beta)
+        self._kok_fx = OneEuroFiltre(min_cutoff=of_cut, beta=of_beta, d_cutoff=1.5)
+        self._kok_fy = OneEuroFiltre(min_cutoff=of_cut, beta=of_beta, d_cutoff=1.5)
+        self._uc_fx = OneEuroFiltre(min_cutoff=of_cut, beta=of_beta, d_cutoff=1.5)
+        self._uc_fy = OneEuroFiltre(min_cutoff=of_cut, beta=of_beta, d_cutoff=1.5)
 
-        # Ekran normalize [0..1] çıkış filtreleri
-        self._filtre_x = OneEuroFiltre(min_cutoff=self._taban_min_cutoff, beta=self._taban_beta)
-        self._filtre_y = OneEuroFiltre(min_cutoff=self._taban_min_cutoff, beta=self._taban_beta)
+        # Dengeli türevli (d_cutoff=1.5) tek-aşama One-Euro: hareket ederken de gürültüyü yutar
+        self._filtre_x = OneEuroFiltre(
+            min_cutoff=self._taban_min_cutoff, beta=self._taban_beta, d_cutoff=1.5
+        )
+        self._filtre_y = OneEuroFiltre(
+            min_cutoff=self._taban_min_cutoff, beta=self._taban_beta, d_cutoff=1.5
+        )
         self._onceki_x: float | None = None
         self._onceki_y: float | None = None
+        self._onceki_norm_x: float | None = None
+        self._onceki_norm_y: float | None = None
         self._onceki_hedef_x: float | None = None
         self._onceki_hedef_y: float | None = None
+        self._yumusak_el_boyutu: float | None = None
         self._nisan_gucu: float = 0.0
         self._yumusak_hiz: float = 0.0
         self._son_isaret_noktasi: tuple[float, float] | None = None
 
     @property
     def nisan_aktif(self) -> bool:
-        """Küçük hedeflerde mikro-nişan yardımının aktif olup olmadığı."""
+        """Küçük hedeflerde mikro-nişan durumunun aktif olup olmadığı."""
         return self._nisan_gucu >= 0.35
 
     @property
@@ -1013,24 +1013,54 @@ class LazerIsaretMotoru:
         dt: float = 1.0 / 60.0,
         hareket_izni: bool = True,
         tiklama_yaklasimi: float = 0.0,
+        eklem6: tuple[float, float] | None = None,
+        eklem7: tuple[float, float] | None = None,
     ) -> tuple[float, float]:
-        """Ön-filtreli parmak ışınını kararlı ve yüksek isabetli monitör pikseline çevirir."""
+        """Parmak ışınını oynatırken de titremeden ve kopmadan monitör pikseline çevirir."""
+        del eklem6  # Kısa 5->6 parçası açısal gürültüyü büyüttüğü için kullanılmaz
         kw = max(float(kamera_genislik), 1.0)
         kh = max(float(kamera_yukseklik), 1.0)
         dt_guvenli = max(dt, 1e-4)
         yaklasim = max(0.0, min(1.0, float(tiklama_yaklasimi)))
 
-        # 1. Aşama: Lazer çarpmasından ÖNCE kök (5) ve uç (8) gürültüsünü temizle
-        fkok_x = self._kok_fx.uygula(float(kok_x) / kw, dt_guvenli) * kw
-        fkok_y = self._kok_fy.uygula(float(kok_y) / kh, dt_guvenli) * kh
-        fuc_x = self._uc_fx.uygula(float(uc_x) / kw, dt_guvenli) * kw
-        fuc_y = self._uc_fy.uygula(float(uc_y) / kh, dt_guvenli) * kh
+        # 1. Aşama: Sakinleştirilmiş el boyutu (bilek eğiminde ani ölçek dalgalanmasını önler)
+        guvenli_el = max(float(el_boyutu_px), 30.0)
+        if self._yumusak_el_boyutu is None:
+            self._yumusak_el_boyutu = guvenli_el
+        else:
+            self._yumusak_el_boyutu = self._yumusak_el_boyutu * 0.96 + guvenli_el * 0.04
 
-        yon_x = fuc_x - fkok_x
-        yon_y = (fuc_y - fkok_y) + max(el_boyutu_px, 20.0) * self.dikey_ofset_orani
+        if self._on_filtre_aktif:
+            fkok_x = self._kok_fx.uygula(float(kok_x) / kw, dt_guvenli) * kw
+            fkok_y = self._kok_fy.uygula(float(kok_y) / kh, dt_guvenli) * kh
+            fuc_x = self._uc_fx.uygula(float(uc_x) / kw, dt_guvenli) * kw
+            fuc_y = self._uc_fy.uygula(float(uc_y) / kh, dt_guvenli) * kh
+        else:
+            fkok_x, fkok_y = float(kok_x), float(kok_y)
+            fuc_x, fuc_y = float(uc_x), float(uc_y)
 
-        isaret_x = fuc_x + yon_x * self.lazer_uzatma_x
-        isaret_y = fuc_y + yon_y * self.lazer_uzatma_y
+        if eklem7 is not None:
+            # 5 -> 7 ve 5 -> 8 harmanı: uçtaki (8) tek-kare titremesini hafifçe bastırır
+            e7_x, e7_y = float(eklem7[0]), float(eklem7[1])
+            govde_yon_x = (e7_x - fkok_x) / 0.77
+            govde_yon_y = (e7_y - fkok_y) / 0.77
+            ham_yon_x = 0.72 * (fuc_x - fkok_x) + 0.28 * govde_yon_x
+            ham_yon_y = 0.72 * (fuc_y - fkok_y) + 0.28 * govde_yon_y
+            kararli_uc_x = 0.75 * fuc_x + 0.25 * (fkok_x + govde_yon_x)
+            kararli_uc_y = 0.75 * fuc_y + 0.25 * (fkok_y + govde_yon_y)
+        else:
+            ham_yon_x = fuc_x - fkok_x
+            ham_yon_y = fuc_y - fkok_y
+            kararli_uc_x, kararli_uc_y = fuc_x, fuc_y
+
+        mesafe_olcek = float(
+            np.clip(self.referans_el_boyutu_px / self._yumusak_el_boyutu, 0.80, 1.30)
+        )
+        yon_x = ham_yon_x * mesafe_olcek
+        yon_y = (ham_yon_y + self._yumusak_el_boyutu * self.dikey_ofset_orani) * mesafe_olcek
+
+        isaret_x = kararli_uc_x + yon_x * self.lazer_uzatma_x
+        isaret_y = kararli_uc_y + yon_y * self.lazer_uzatma_y
         self._son_isaret_noktasi = (
             float(np.clip(isaret_x, 0, kamera_genislik - 1)),
             float(np.clip(isaret_y, 0, kamera_yukseklik - 1)),
@@ -1044,7 +1074,7 @@ class LazerIsaretMotoru:
         y1 = kamera_yukseklik * self.ust_pay
         y2 = kamera_yukseklik * (1.0 - self.alt_pay)
 
-        # 2. Aşama: Daire -> Kare köşe güçlendirmesi
+        # 2. Aşama: Daire -> Kare köşe güçlendirmesi + tek-kare hayalet sıçrama sınırlayıcı
         ham_nx = (isaret_x - x1) / max(x2 - x1, 1e-6)
         ham_ny = (isaret_y - y1) / max(y2 - y1, 1e-6)
         cx = (ham_nx - 0.5) * 2.0
@@ -1053,25 +1083,45 @@ class LazerIsaretMotoru:
         norm_x = float(np.clip(0.5 + (cx * kose_carpan) * 0.5, 0.0, 1.0))
         norm_y = float(np.clip(0.5 + (cy * kose_carpan) * 0.5, 0.0, 1.0))
 
-        # 3. Aşama: Köşe + tıklama yaklaşımı stabilizasyonu (baş parmak yaklaşırken %82 sönüm)
+        if (
+            self._onceki_norm_x is not None
+            and self._onceki_norm_y is not None
+            and dt_guvenli < 0.06
+        ):
+            # MediaPipe tek karelik anormal sıçrama yaparsa (>0.24 ekran/kare) yumuşak kırp
+            dx_n = norm_x - self._onceki_norm_x
+            dy_n = norm_y - self._onceki_norm_y
+            norm_adim = math.hypot(dx_n, dy_n)
+            if norm_adim > 0.24:
+                olcek_n = 0.24 / norm_adim
+                norm_x = self._onceki_norm_x + dx_n * olcek_n
+                norm_y = self._onceki_norm_y + dy_n * olcek_n
+        self._onceki_norm_x = norm_x
+        self._onceki_norm_y = norm_y
+
+        # 3. Aşama: Tek, sürekli One-Euro filtre (hareket ederken de 10-30Hz titremeyi temizler)
         kenar_uzaklik = max(abs(norm_x - 0.5), abs(norm_y - 0.5)) * 2.0
-        kose_yakinligi = max(0.0, (kenar_uzaklik - 0.58) / 0.42)
+        kose_yakinligi = max(0.0, (kenar_uzaklik - 0.60) / 0.40)
         sakinlestirme = max(
-            0.14,
-            (1.0 - self.kose_stabilizasyon * kose_yakinligi) * (1.0 - 0.82 * yaklasim),
+            0.16,
+            (1.0 - self.kose_stabilizasyon * kose_yakinligi) * (1.0 - 0.80 * yaklasim),
         )
         self._filtre_x.min_cutoff = self._taban_min_cutoff * sakinlestirme
         self._filtre_y.min_cutoff = self._taban_min_cutoff * sakinlestirme
-        self._filtre_x.beta = self._taban_beta * sakinlestirme
-        self._filtre_y.beta = self._taban_beta * sakinlestirme
-
-        self._son_isaret_noktasi = (
-            float(x1 + norm_x * (x2 - x1)),
-            float(y1 + norm_y * (y2 - y1)),
-        )
+        beta_olcek = max(0.16, 1.0 - 0.80 * yaklasim)
+        self._filtre_x.beta = self._taban_beta * beta_olcek
+        self._filtre_y.beta = self._taban_beta * beta_olcek
 
         hedef_x = self._filtre_x.uygula(norm_x, dt_guvenli) * (ekran_genislik - 1)
         hedef_y = self._filtre_y.uygula(norm_y, dt_guvenli) * (ekran_yukseklik - 1)
+
+        def _isaret_noktasini_esitle(px: float, py: float) -> None:
+            son_nx = px / max(ekran_genislik - 1, 1)
+            son_ny = py / max(ekran_yukseklik - 1, 1)
+            self._son_isaret_noktasi = (
+                float(x1 + son_nx * (x2 - x1)),
+                float(y1 + son_ny * (y2 - y1)),
+            )
 
         if self._onceki_x is None or self._onceki_y is None:
             self._onceki_x = float(np.clip(hedef_x, 0, ekran_genislik - 1))
@@ -1080,6 +1130,7 @@ class LazerIsaretMotoru:
             self._onceki_hedef_y = hedef_y
             self._nisan_gucu = 0.0
             self._yumusak_hiz = 0.0
+            _isaret_noktasini_esitle(self._onceki_x, self._onceki_y)
             return self._onceki_x, self._onceki_y
 
         assert self._onceki_hedef_x is not None and self._onceki_hedef_y is not None
@@ -1088,44 +1139,62 @@ class LazerIsaretMotoru:
         self._onceki_hedef_x = hedef_x
         self._onceki_hedef_y = hedef_y
 
-        # 4. Aşama: Yumuşatılmış hızla otomatik mikro-nişan (tek karelik sıçrama nişanı bozmaz)
         anlik_hiz = math.hypot(delta_x, delta_y) / dt_guvenli
-        self._yumusak_hiz = self._yumusak_hiz * 0.72 + anlik_hiz * 0.28
+        self._yumusak_hiz = self._yumusak_hiz * 0.65 + anlik_hiz * 0.35
 
-        if self._yumusak_hiz <= self.nisan_hiz_px_sn:
-            self._nisan_gucu = min(1.0, self._nisan_gucu + 0.16)
-        elif self._yumusak_hiz >= self.nisan_cikis_px_sn:
-            self._nisan_gucu = max(0.0, self._nisan_gucu - 0.35)
+        if anlik_hiz >= self.nisan_cikis_px_sn:
+            self._nisan_gucu = 0.0
+        elif anlik_hiz <= self.nisan_hiz_px_sn and self._yumusak_hiz <= self.nisan_cikis_px_sn:
+            self._nisan_gucu = min(1.0, self._nisan_gucu + 0.18)
         else:
-            self._nisan_gucu = max(0.0, self._nisan_gucu - 0.12)
+            self._nisan_gucu = max(0.0, self._nisan_gucu - 0.30)
 
-        # Nişan + tıklama yaklaşımında yüksek hassasiyet; hızlanınca sıçramadan hedefe akış
-        nisan_etkin = 1.0 - self._nisan_gucu * (1.0 - self.nisan_carpan)
-        yaklasim_etkin = 1.0 - 0.80 * yaklasim
-        etkin_carpan = min(nisan_etkin, yaklasim_etkin)
+        # 4. Aşama: Sürekli Titreme Çapası (ani mod geçişi yok — zıplamasız yağ gibi akış)
+        fark_x = hedef_x - self._onceki_x
+        fark_y = hedef_y - self._onceki_y
+        fark_mesafe = math.hypot(fark_x, fark_y)
 
-        if etkin_carpan < 0.96:
-            yakinsama = 0.04 if yaklasim > 0.25 else (0.05 + (1.0 - self._nisan_gucu) * 0.30)
-            fx = self._onceki_x + delta_x * etkin_carpan + (hedef_x - self._onceki_x) * yakinsama
-            fy = self._onceki_y + delta_y * etkin_carpan + (hedef_y - self._onceki_y) * yakinsama
-        else:
-            # Nişandan tam hıza geçerken ani sıçrama yerine yumuşak kavuşma
-            fx = self._onceki_x + (hedef_x - self._onceki_x) * 0.65
-            fy = self._onceki_y + (hedef_y - self._onceki_y) * 0.65
+        ic_yaricap = self.titreme_yaricap_px * (1.0 + 1.6 * yaklasim)
+        dis_yaricap = max(self.yumusak_gecis_px, ic_yaricap + 4.0)
 
-        # Nişanda 1.2px mikro-titreşim susturma, baş parmak yaklaşırken 3.2px hedef kilidi
-        if yaklasim > 0.2:
-            etkin_olu_bolge = 1.2 + 2.2 * yaklasim
-        elif self.nisan_aktif:
-            etkin_olu_bolge = 1.2
-        else:
-            etkin_olu_bolge = self.olu_bolge_px
-
-        if math.hypot(fx - self._onceki_x, fy - self._onceki_y) < etkin_olu_bolge:
+        if fark_mesafe <= ic_yaricap:
+            _isaret_noktasini_esitle(self._onceki_x, self._onceki_y)
             return self._onceki_x, self._onceki_y
+
+        if fark_mesafe < dis_yaricap:
+            oran = (fark_mesafe - ic_yaricap) / max(dis_yaricap - ic_yaricap, 1e-6)
+            # Çapa dışına çıkınca ani zıplama olmadan yumuşak karesel geçiş
+            gecis_adim = (fark_mesafe - ic_yaricap) * (0.30 + 0.70 * oran)
+            if yaklasim > 0.1:
+                gecis_adim *= 1.0 - 0.75 * yaklasim
+            olcek = gecis_adim / max(fark_mesafe, 1e-6)
+            fx = self._onceki_x + fark_x * olcek
+            fy = self._onceki_y + fark_y * olcek
+        elif yaklasim > 0.15:
+            # Baş parmak gövdeye yaklaşırken hedefi yüksek oranda sönümle
+            yak_olcek = max(0.15, 1.0 - 0.80 * yaklasim)
+            fx = self._onceki_x + fark_x * yak_olcek
+            fy = self._onceki_y + fark_y * yak_olcek
+        else:
+            # Normal ve hızlı harekette tek-aşama One-Euro hedefine doğrudan akış
+            ongoru_x = 0.0
+            ongoru_y = 0.0
+            if self.ongoru_sn > 0.0 and anlik_hiz > self.nisan_cikis_px_sn:
+                hiz_orani = min(1.0, (anlik_hiz - self.nisan_cikis_px_sn) / 600.0)
+                ham_ox = (delta_x / dt_guvenli) * self.ongoru_sn * hiz_orani
+                ham_oy = (delta_y / dt_guvenli) * self.ongoru_sn * hiz_orani
+                ongoru_mesafe = math.hypot(ham_ox, ham_oy)
+                if ongoru_mesafe > 40.0:
+                    olcek = 40.0 / ongoru_mesafe
+                    ham_ox *= olcek
+                    ham_oy *= olcek
+                ongoru_x, ongoru_y = ham_ox, ham_oy
+            fx = hedef_x + ongoru_x
+            fy = hedef_y + ongoru_y
 
         self._onceki_x = float(np.clip(fx, 0, ekran_genislik - 1))
         self._onceki_y = float(np.clip(fy, 0, ekran_yukseklik - 1))
+        _isaret_noktasini_esitle(self._onceki_x, self._onceki_y)
         return self._onceki_x, self._onceki_y
 
     def sifirla(self) -> None:
@@ -1137,8 +1206,11 @@ class LazerIsaretMotoru:
         self._filtre_y.sifirla()
         self._onceki_x = None
         self._onceki_y = None
+        self._onceki_norm_x = None
+        self._onceki_norm_y = None
         self._onceki_hedef_x = None
         self._onceki_hedef_y = None
+        self._yumusak_el_boyutu = None
         self._nisan_gucu = 0.0
         self._yumusak_hiz = 0.0
         self._son_isaret_noktasi = None
@@ -1369,6 +1441,112 @@ class CiftTikCapasi:
         self._son_zaman = -1e9
         self._ilk_zaman = -1e9
         self._sayac = 0
+
+
+class TikVeSurukleKontrolcu:
+    """Tek tık, çift tık ve sürükle-bırak işlemlerini birbirine karıştırmadan yönetir.
+
+    - Kısa dokun-bırak (< surukleme_baslama_sn): sol tuşu basılı tutmadan tekil `sol_tik` üretir.
+    - Kısa süre içinde 2. dokunuş: anında 1. tık pikseline sabitli `cift_tik` üretir, asla
+      sürüklemeye geçmez.
+    - Kesintisiz uzun tutma (>= surukleme_baslama_sn): `surukle_basla` / `surukle_bitir` üretir.
+    """
+
+    def __init__(
+        self,
+        surukleme_baslama_sn: float = 0.55,
+        cift_tik_penceresi_sn: float = 0.65,
+        cift_tik_yaricap_px: float = 70.0,
+    ) -> None:
+        self.surukleme_baslama_sn = max(0.15, surukleme_baslama_sn)
+        self.cift_tik_penceresi_sn = max(0.1, cift_tik_penceresi_sn)
+        self.cift_tik_yaricap_px = max(5.0, cift_tik_yaricap_px)
+        self._onceki_basili = False
+        self._basma_zamani = 0.0
+        self._kilit_x = 0.0
+        self._kilit_y = 0.0
+        self._surukleme_aktif = False
+        self._cift_tik_atildi = False
+        self._son_tik_konum: tuple[float, float] | None = None
+        self._son_tik_zamani = -1e9
+
+    @property
+    def surukleme_aktif(self) -> bool:
+        return self._surukleme_aktif
+
+    @property
+    def kilit_aktif(self) -> bool:
+        """Dokunuş sırasında (sürükleme başlamadan önce) imlecin sabit tutulup tutulmayacağı."""
+        return self._onceki_basili and not self._surukleme_aktif
+
+    def guncelle(
+        self,
+        basili: bool,
+        hedef_x: float,
+        hedef_y: float,
+        simdi: float,
+    ) -> tuple[str | None, float, float]:
+        """Durumu günceller; dönüş: (olay, x, y).
+
+        olay: None | "sol_tik" | "cift_tik" | "surukle_basla" | "surukle_bitir"
+        """
+        if basili and not self._onceki_basili:
+            self._onceki_basili = True
+            self._basma_zamani = simdi
+            self._surukleme_aktif = False
+            self._cift_tik_atildi = False
+
+            if (
+                self._son_tik_konum is not None
+                and (simdi - self._son_tik_zamani) <= self.cift_tik_penceresi_sn
+                and noktalar_arasi_mesafe((hedef_x, hedef_y), self._son_tik_konum)
+                <= self.cift_tik_yaricap_px
+            ):
+                # 2. dokunuş: anında 1. tık pikseline çivili çift tık — sürüklemeye asla geçmez
+                self._kilit_x, self._kilit_y = self._son_tik_konum
+                self._son_tik_konum = None
+                self._son_tik_zamani = -1e9
+                self._cift_tik_atildi = True
+                return "cift_tik", self._kilit_x, self._kilit_y
+
+            self._kilit_x = float(hedef_x)
+            self._kilit_y = float(hedef_y)
+            return None, self._kilit_x, self._kilit_y
+
+        if basili and self._onceki_basili:
+            if (
+                not self._cift_tik_atildi
+                and not self._surukleme_aktif
+                and (simdi - self._basma_zamani) >= self.surukleme_baslama_sn
+            ):
+                self._surukleme_aktif = True
+                self._son_tik_konum = None
+                self._son_tik_zamani = -1e9
+                return "surukle_basla", self._kilit_x, self._kilit_y
+            return None, self._kilit_x, self._kilit_y
+
+        if not basili and self._onceki_basili:
+            self._onceki_basili = False
+            if self._surukleme_aktif:
+                self._surukleme_aktif = False
+                return "surukle_bitir", float(hedef_x), float(hedef_y)
+            if self._cift_tik_atildi:
+                self._cift_tik_atildi = False
+                return None, self._kilit_x, self._kilit_y
+            # Kısa dokun-bırak -> temiz atomik sol tık (sürükleme tetiklemeden)
+            self._son_tik_konum = (self._kilit_x, self._kilit_y)
+            self._son_tik_zamani = simdi
+            return "sol_tik", self._kilit_x, self._kilit_y
+
+        return None, float(hedef_x), float(hedef_y)
+
+    def sifirla(self) -> None:
+        self._onceki_basili = False
+        self._basma_zamani = 0.0
+        self._surukleme_aktif = False
+        self._cift_tik_atildi = False
+        self._son_tik_konum = None
+        self._son_tik_zamani = -1e9
 
 
 def sag_kaydirma_cubugu_bolgesinde_mi(

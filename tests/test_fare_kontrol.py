@@ -13,6 +13,7 @@ from src.fare_kontrol import (
     LazerIsaretMotoru,
     OneEuroFiltre,
     TiklamaDurumMakinesi,
+    TikVeSurukleKontrolcu,
     TouchpadMotoru,
     ayar_yukle,
     bas_parmak_tetik_orani,
@@ -508,7 +509,7 @@ class FareKontrolTestleri(unittest.TestCase):
         )
         self.assertLess(abs(fy1 - fy0), 35.0)
 
-        # Yavaş odaklanmada mikro-nişan (NISAN) devreye girmeli, hızlı harekette kapanmalı
+        # Yavaş odaklanmada mikro-nişan (NISAN) devreye girmeli, hızlı harekette anında çıkmalı
         motor.sifirla()
         fx, fy = motor.guncelle(320.0, 230.0, 320.0, 195.0, 90.0, 640, 360, 1920, 1080)
         for i in range(6):
@@ -516,6 +517,35 @@ class FareKontrolTestleri(unittest.TestCase):
                 320.0, 230.0, 320.0 + i * 0.1, 195.0, 90.0, 640, 360, 1920, 1080, dt=1 / 60
             )
         self.assertTrue(motor.nisan_aktif)
+
+        # Nişan modundan ani parmak yönlendirmesinde 2 kare içinde hedefe (>%70) yetişmeli
+        fx_hizli, _ = motor.guncelle(
+            320.0, 230.0, 355.0, 195.0, 90.0, 640, 360, 1920, 1080, dt=1 / 30
+        )
+        fx_hizli, _ = motor.guncelle(
+            320.0, 230.0, 355.0, 195.0, 90.0, 640, 360, 1920, 1080, dt=1 / 30
+        )
+        self.assertFalse(motor.nisan_aktif)
+        self.assertGreater(fx_hizli, 1600.0)
+
+        # Lazer hedef noktası nihai imleç konumuyla (1:1) senkron olmalı
+        lx1, _, lx2, _ = motor.aktif_alan_pikselleri(640, 360)
+        beklenen_hx = lx1 + (fx_hizli / 1919.0) * (lx2 - lx1)
+        assert motor.son_isaret_noktasi is not None
+        self.assertAlmostEqual(motor.son_isaret_noktasi[0], beklenen_hx, delta=1.0)
+
+        # Hız öngörüsü hızlı savurmada gecikmeyi azaltmalı, tıklama yaklaşımında kapalı kalmalı
+        motor_ongorusuz = LazerIsaretMotoru(ongoru_sn=0.0)
+        motor_ongorulu = LazerIsaretMotoru(ongoru_sn=0.02)
+        motor_ongorusuz.guncelle(320.0, 230.0, 320.0, 195.0, 90.0, 640, 360, 1920, 1080)
+        motor_ongorulu.guncelle(320.0, 230.0, 320.0, 195.0, 90.0, 640, 360, 1920, 1080)
+        x_baz, _ = motor_ongorusuz.guncelle(
+            320.0, 230.0, 342.0, 195.0, 90.0, 640, 360, 1920, 1080, dt=1 / 60
+        )
+        x_hiz, _ = motor_ongorulu.guncelle(
+            320.0, 230.0, 342.0, 195.0, 90.0, 640, 360, 1920, 1080, dt=1 / 60
+        )
+        self.assertGreater(x_hiz, x_baz)
 
         # Medyan konum: tek karelik 80px sıçramayı elemeli
         mx, my = medyan_konum_hesapla([(500.0, 20.0), (502.0, 21.0), (580.0, 95.0), (501.0, 20.0)])
@@ -544,6 +574,122 @@ class FareKontrolTestleri(unittest.TestCase):
         hx2, hy2 = tampon.kararli_hedef_bul(2.07, 1505.0, 602.0)
         self.assertGreater(hx2, 1450.0)
         self.assertGreater(hy2, 580.0)
+
+    def test_lazer_insan_eli_titreme_toleransi_ve_cok_eklem(self) -> None:
+        motor = LazerIsaretMotoru(titreme_yaricap_px=5.5, yumusak_gecis_px=18.0)
+        # Sabit dururken elin doğal ufak titremesi (±0.35 px) imleci hiç oynatmamalı
+        x0, y0 = motor.guncelle(
+            320.0,
+            230.0,
+            320.0,
+            195.0,
+            90.0,
+            640,
+            360,
+            1920,
+            1080,
+            eklem6=(320.0, 213.2),
+            eklem7=(320.0, 203.05),
+        )
+        for i in range(10):
+            titreme = 0.35 if i % 2 == 0 else -0.35
+            fx, fy = motor.guncelle(
+                320.0,
+                230.0,
+                320.0 + titreme,
+                195.0 - titreme,
+                90.0,
+                640,
+                360,
+                1920,
+                1080,
+                dt=1 / 60,
+                eklem6=(320.0, 213.2),
+                eklem7=(320.0, 203.05),
+            )
+            self.assertEqual((fx, fy), (x0, y0))
+
+        # Çok-eklemli (5-6-7-8) eksen, sadece uçtaki (8) sıçramayı tek-ekleme göre azaltmalı
+        m_tek = LazerIsaretMotoru(titreme_yaricap_px=0.0, olu_bolge_px=0.0)
+        m_cok = LazerIsaretMotoru(titreme_yaricap_px=0.0, olu_bolge_px=0.0)
+        x_t0, _ = m_tek.guncelle(320.0, 230.0, 320.0, 195.0, 90.0, 640, 360, 1920, 1080)
+        x_c0, _ = m_cok.guncelle(
+            320.0,
+            230.0,
+            320.0,
+            195.0,
+            90.0,
+            640,
+            360,
+            1920,
+            1080,
+            eklem6=(320.0, 213.2),
+            eklem7=(320.0, 203.05),
+        )
+        # Sadece uç (8) 4px saparken gövde (6, 7) sabit
+        x_t1, _ = m_tek.guncelle(320.0, 230.0, 324.0, 195.0, 90.0, 640, 360, 1920, 1080, dt=1 / 60)
+        x_c1, _ = m_cok.guncelle(
+            320.0,
+            230.0,
+            324.0,
+            195.0,
+            90.0,
+            640,
+            360,
+            1920,
+            1080,
+            dt=1 / 60,
+            eklem6=(320.0, 213.2),
+            eklem7=(320.0, 203.05),
+        )
+        self.assertLess(abs(x_c1 - x_c0), abs(x_t1 - x_t0))
+
+        # El kameradan biraz uzaklaşınca (el_boyutu=68) mesafe telafisi yine sağ kenara eriştirmeli
+        m_uzak = LazerIsaretMotoru()
+        fx_uzak, _ = m_uzak.guncelle(320.0, 230.0, 354.0, 195.0, 68.0, 640, 360, 1920, 1080)
+        self.assertGreater(fx_uzak, 1850.0)
+
+        # Tek-kare hayalet sıçrama koruması: 1 karede ekranın öbür ucuna uçmamalı
+        m_koruma = LazerIsaretMotoru()
+        x_bas, _ = m_koruma.guncelle(320.0, 230.0, 320.0, 195.0, 90.0, 640, 360, 1920, 1080)
+        x_sicra, _ = m_koruma.guncelle(
+            320.0, 230.0, 460.0, 195.0, 90.0, 640, 360, 1920, 1080, dt=1 / 60
+        )
+        self.assertLess(abs(x_sicra - x_bas), 500.0)
+
+    def test_tik_ve_surukle_kontrolcu_cift_tik_asla_tasimaya_gecmez(self) -> None:
+        kontrol = TikVeSurukleKontrolcu(
+            surukleme_baslama_sn=0.55,
+            cift_tik_penceresi_sn=0.65,
+            cift_tik_yaricap_px=70.0,
+        )
+        # 1. kısa dokun-bırak: basınca henüz sürükleme açılmaz, bırakınca temiz 'sol_tik' gelir
+        olay, _, _ = kontrol.guncelle(True, 400.0, 300.0, simdi=1.00)
+        self.assertIsNone(olay)
+        self.assertTrue(kontrol.kilit_aktif)
+        self.assertFalse(kontrol.surukleme_aktif)
+        olay, x1, y1 = kontrol.guncelle(False, 405.0, 302.0, simdi=1.12)
+        self.assertEqual((olay, x1, y1), ("sol_tik", 400.0, 300.0))
+
+        # 2. dokunuş (0.25 sn sonra, 20 px kaymış): anında 1. piksele çivili 'cift_tik'
+        olay, x2, y2 = kontrol.guncelle(True, 418.0, 310.0, simdi=1.37)
+        self.assertEqual((olay, x2, y2), ("cift_tik", 400.0, 300.0))
+        # 2. dokunuş uzun tutulsa bile asla sürüklemeye geçmemeli!
+        olay, _, _ = kontrol.guncelle(True, 450.0, 340.0, simdi=2.20)
+        self.assertIsNone(olay)
+        self.assertFalse(kontrol.surukleme_aktif)
+        olay, _, _ = kontrol.guncelle(False, 450.0, 340.0, simdi=2.25)
+        self.assertIsNone(olay)
+
+        # Bilinçli uzun tutma (>= 0.55 sn): 'surukle_basla' -> bırakınca 'surukle_bitir'
+        olay, _, _ = kontrol.guncelle(True, 800.0, 500.0, simdi=4.00)
+        self.assertIsNone(olay)
+        olay, sx, sy = kontrol.guncelle(True, 810.0, 510.0, simdi=4.60)
+        self.assertEqual((olay, sx, sy), ("surukle_basla", 800.0, 500.0))
+        self.assertTrue(kontrol.surukleme_aktif)
+        olay, _, _ = kontrol.guncelle(False, 920.0, 510.0, simdi=5.10)
+        self.assertEqual(olay, "surukle_bitir")
+        self.assertFalse(kontrol.surukleme_aktif)
 
 
 if __name__ == "__main__":

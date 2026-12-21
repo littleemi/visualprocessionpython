@@ -48,9 +48,14 @@ class ElBulucu:
         self.sonuclar = self.eller.process(resim_rgb)
 
         if self.sonuclar.multi_hand_landmarks and cizim_yap:
+            self.elleri_ciz(kare)
+        return kare
+
+    def elleri_ciz(self, kare: np.ndarray) -> None:
+        """Son tespit edilen el iskeletini kare üzerine çizer (imleç güncellendikten sonra)."""
+        if self.sonuclar is not None and self.sonuclar.multi_hand_landmarks:
             for el_baglantilari in self.sonuclar.multi_hand_landmarks:
                 self.mp_cizim.draw_landmarks(kare, el_baglantilari, self.mp_eller.HAND_CONNECTIONS)
-        return kare
 
     def pozisyon_bul(self, kare: np.ndarray, el_no: int = 0) -> list[list[int]]:
         """Seçili elin 21 eklem noktasını [id, x, y] piksel koordinatları olarak döndürür."""
