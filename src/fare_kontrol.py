@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import copy
 import ctypes
 import json
@@ -200,11 +201,9 @@ class SistemFaresi:
         self._son_y: int | None = None
         if self._windows_mi:
             self._user32 = ctypes.windll.user32
-            try:
-                # Yüksek DPI ekranlarda doğru çözünürlük için DPI farkındalığı
+            # Yüksek DPI ekranlarda doğru çözünürlük için DPI farkındalığı
+            with contextlib.suppress(Exception):
                 self._user32.SetProcessDPIAware()
-            except Exception:
-                pass
         else:
             import pyautogui
 
@@ -214,9 +213,7 @@ class SistemFaresi:
 
     def ekran_boyutu(self) -> tuple[int, int]:
         if self._windows_mi:
-            return int(self._user32.GetSystemMetrics(0)), int(
-                self._user32.GetSystemMetrics(1)
-            )
+            return int(self._user32.GetSystemMetrics(0)), int(self._user32.GetSystemMetrics(1))
         boyut = self._pyautogui.size()
         return int(boyut.width), int(boyut.height)
 

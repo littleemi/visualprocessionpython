@@ -35,9 +35,7 @@ class ElBulucu:
 
         if self.sonuclar.multi_hand_landmarks and cizim_yap:
             for el_baglantilari in self.sonuclar.multi_hand_landmarks:
-                self.mp_cizim.draw_landmarks(
-                    kare, el_baglantilari, self.mp_eller.HAND_CONNECTIONS
-                )
+                self.mp_cizim.draw_landmarks(kare, el_baglantilari, self.mp_eller.HAND_CONNECTIONS)
         return kare
 
     def pozisyon_bul(self, kare: np.ndarray, el_no: int = 0) -> list[list[int]]:
@@ -52,10 +50,7 @@ class ElBulucu:
 
         secili_el = self.sonuclar.multi_hand_landmarks[el_no]
         h, w, _ = kare.shape
-        return [
-            [idx, int(lm.x * w), int(lm.y * h)]
-            for idx, lm in enumerate(secili_el.landmark)
-        ]
+        return [[idx, int(lm.x * w), int(lm.y * h)] for idx, lm in enumerate(secili_el.landmark)]
 
     def kapat(self) -> None:
         """MediaPipe kaynaklarını serbest bırakır."""

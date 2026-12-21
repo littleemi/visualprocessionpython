@@ -1,10 +1,18 @@
 # Python önbellek dosyaları
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.ruff_cache/
 
 # Sanal ortam klasörleri
 venv/
+.venv/
 env/
+
+# IDE ve editör dosyaları
+.vscode/
+.idea/
 
 # İşletim sistemi kalıntıları
 .DS_Store
+Thumbs.db

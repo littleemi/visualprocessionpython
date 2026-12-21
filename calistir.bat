@@ -5,14 +5,45 @@ setlocal
 cd /d "%~dp0"
 
 set "PYTHON_EXE=%~dp0venv\Scripts\python.exe"
+set "RUFF_EXE=%~dp0venv\Scripts\ruff.exe"
 
 if not exist "%PYTHON_EXE%" (
     echo [HATA] Sanal ortam bulunamadi: %PYTHON_EXE%
     echo Once asagidaki komutlarla kurulum yapin:
     echo   python -m venv venv
-    echo   venv\Scripts\pip install -r requirements.txt
+    echo   venv\Scripts\pip install -r requirements.txt -r requirements-dev.txt
     pause
     exit /b 1
+)
+
+if /i "%~1"=="lint" (
+    if not exist "%RUFF_EXE%" (
+        echo [HATA] ruff kurulu degil. Kurmak icin:
+        echo   venv\Scripts\pip install -r requirements-dev.txt
+        exit /b 1
+    )
+    echo ==================================================
+    echo [LINT] Ruff lint ve format kontrolu...
+    echo ==================================================
+    "%RUFF_EXE%" check .
+    if errorlevel 1 exit /b 1
+    "%RUFF_EXE%" format --check .
+    if errorlevel 1 exit /b 1
+    echo [OK] Kod kalitesi kontrolleri gecti.
+    exit /b 0
+)
+
+if exist "%RUFF_EXE%" (
+    echo ==================================================
+    echo [0/2] Ruff lint kontrolu...
+    echo ==================================================
+    "%RUFF_EXE%" check .
+    if errorlevel 1 (
+        echo.
+        echo [HATA] Lint hatalari var. Duzeltmek icin: venv\Scripts\ruff check --fix .
+        pause
+        exit /b 1
+    )
 )
 
 echo ==================================================
@@ -35,7 +66,7 @@ if /i "%~1"=="test" (
 echo.
 echo ==================================================
 echo [2/2] Kamera uygulamasi baslatiliyor...
-echo Duraklat/Devam: 'p'  ^|  Cikis: 'q'
+echo Duraklat/Devam: 'p'  ^|  Cizim: 'd'  ^|  Cikis: 'q'
 echo ==================================================
 "%PYTHON_EXE%" -m src.kamera
 set "EXIT_CODE=%errorlevel%"

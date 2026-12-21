@@ -84,12 +84,12 @@ class FareKontrolTestleri(unittest.TestCase):
         self.assertFalse(makine.guncelle(0.25))  # Tek kare gürültü -> henüz tıklama
         self.assertFalse(makine.guncelle(0.50))  # Geri açıldı -> sayaç sıfırlanır
         self.assertFalse(makine.guncelle(0.25))  # 1. onay karesi
-        self.assertTrue(makine.guncelle(0.25))   # 2. onay karesi -> TIK!
+        self.assertTrue(makine.guncelle(0.25))  # 2. onay karesi -> TIK!
         self.assertFalse(makine.guncelle(0.28))  # Hâlâ basılı -> tekrar tıklama
         self.assertFalse(makine.guncelle(0.40))  # Ara bölge (histerezis) -> henüz bırakmadı
         self.assertFalse(makine.guncelle(0.50))  # Parmak açıldı -> sıfırlandı
         self.assertFalse(makine.guncelle(0.30))  # 1. onay karesi
-        self.assertTrue(makine.guncelle(0.30))   # 2. onay karesi -> ikinci TIK!
+        self.assertTrue(makine.guncelle(0.30))  # 2. onay karesi -> ikinci TIK!
 
     def test_ayar_yukle_eksik_ve_ozel_dosya(self) -> None:
         varsayilan = ayar_yukle(Path("olmayan_dosya.json"))
