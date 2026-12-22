@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -14,16 +15,18 @@ from src.komutlar.komut_yurutucu import KomutYurutucu
 VARSAYILAN_KOMUT_AYARLARI: dict[str, Any] = {
     "genel": {
         "aktif": True,
-        "onay_karesi": 4,
-        "varsayilan_bekleme_sn": 0.8,
-        "tekrar_bekleme_sn": 0.3,
+        "onay_karesi": 3,
+        "kayip_toleransi": 1,
+        "varsayilan_bekleme_sn": 0.7,
+        "tekrar_bekleme_sn": 0.28,
     },
     "tekrarli_jestler": ["basparmak_yukari", "basparmak_asagi"],
     "hareketler": {
         "kaydirma_jesti": "baris",
-        "kaydirma_hassasiyet": 0.25,
-        "kaydirma_olu_bolge_px": 3.0,
+        "kaydirma_hassasiyet": 0.85,
+        "kaydirma_olu_bolge_px": 0.8,
         "kaydirma_ters_yon": False,
+        "kaydirma_kayip_toleransi": 3,
     },
     "eslemeler": {
         "orta_kistirma": "sag_tik",
@@ -76,15 +79,17 @@ class KomutYoneticisi:
 
         self.yurutucu = yurutucu or KomutYurutucu()
         self.durum_makinesi = durum_makinesi or JestDurumMakinesi(
-            onay_karesi=int(genel.get("onay_karesi", 4)),
-            bekleme_sn=float(genel.get("varsayilan_bekleme_sn", 0.8)),
-            tekrar_bekleme_sn=float(genel.get("tekrar_bekleme_sn", 0.3)),
+            onay_karesi=int(genel.get("onay_karesi", 3)),
+            bekleme_sn=float(genel.get("varsayilan_bekleme_sn", 0.7)),
+            tekrar_bekleme_sn=float(genel.get("tekrar_bekleme_sn", 0.28)),
             tekrarli_jestler=self.ayarlar.get("tekrarli_jestler", []),
+            kayip_toleransi=int(genel.get("kayip_toleransi", 1)),
         )
         self.kaydirma = KaydirmaTakipci(
-            hassasiyet=float(hareketler.get("kaydirma_hassasiyet", 0.25)),
-            olu_bolge_px=float(hareketler.get("kaydirma_olu_bolge_px", 3.0)),
+            hassasiyet=float(hareketler.get("kaydirma_hassasiyet", 0.85)),
+            olu_bolge_px=float(hareketler.get("kaydirma_olu_bolge_px", 0.8)),
             ters_yon=bool(hareketler.get("kaydirma_ters_yon", False)),
+            kayip_toleransi=int(hareketler.get("kaydirma_kayip_toleransi", 3)),
         )
 
         self.son_jest: str | None = None
@@ -97,7 +102,9 @@ class KomutYoneticisi:
             self.kaydirma_jesti is not None and self.son_jest == self.kaydirma_jesti
         )
 
-    def isle(self, koordinatlar: list[list[int]], simdi: float | None = None) -> str | None:
+    def isle(
+        self, koordinatlar: Sequence[Sequence[int | float]], simdi: float | None = None
+    ) -> str | None:
         if simdi is None:
             simdi = time.monotonic()
 

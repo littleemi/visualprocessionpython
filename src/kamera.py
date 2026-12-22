@@ -342,8 +342,10 @@ def main() -> None:
     kaydirma_kodu = str(komut_ayari.get("kaydirma_kodu", "01111")).strip()
 
     sistem_komut_yoneticisi, sistem_komutlar_aktif = _sistem_komut_yoneticisi_olustur()
-    jest_son_aday: str | None = None
-    jest_aday_sayaci = 0
+    if sistem_komut_yoneticisi is not None:
+        sistem_komutlar_aktif = bool(
+            sistem_komut_yoneticisi.ayarlar.get("genel", {}).get("aktif", True)
+        )
 
     onceki_x: float | None = None
     onceki_y: float | None = None
@@ -399,16 +401,121 @@ def main() -> None:
 
                 if len(koordinatlar) >= 21:
                     kayip_kare_sayaci = 0
-                    parmak_kodu = parmak_durumlari_bul(koordinatlar)
-                    ham_davranis = dinamik_durum_belirle(
-                        parmak_kodu,
-                        imlec_durdurma_kodu=imlec_durdurma_kodu,
-                        kaydirma_kodu=kaydirma_kodu,
+                    sol_etkilesim_aktif = (
+                        fare.sol_basili or tik_surukle.surukleme_aktif or tiklama.basili
                     )
-                    # Sürükleme aktifken el şekli değişse bile parmak bırakılana kadar kesme
-                    davranis = "fare" if fare.sol_basili else durum_filtresi.guncelle(ham_davranis)
+                    jest_aktif = False
+                    jest_son_etiketi: str | None = None
+                    if sistem_komut_yoneticisi is not None and sistem_komutlar_aktif:
+                        if sol_etkilesim_aktif:
+                            sistem_komut_yoneticisi.sifirla()
+                        else:
+                            if (
+                                sistem_komut_yoneticisi.son_jest == "orta_kistirma"
+                                and onceki_x is not None
+                                and onceki_y is not None
+                            ):
+                                kx, ky = hedef_koruma.kararli_hedef_bul(simdi, onceki_x, onceki_y)
+                                onceki_x, onceki_y = kx, ky
+                                fare.tasi(kx, ky)
+                            tetiklenen_jest_komut = sistem_komut_yoneticisi.isle(
+                                koordinatlar, simdi=time.monotonic()
+                            )
+                            if tetiklenen_jest_komut is not None:
+                                son_acilan_metin = f"KOMUT: {tetiklenen_jest_komut}"
+                                son_acilan_bitis = simdi + 1.5
+                                print(f"[JEST KOMUT] {tetiklenen_jest_komut}")
+                            jest_aktif = sistem_komut_yoneticisi.imlec_kilitli_mi
+                            jest_son_etiketi = sistem_komut_yoneticisi.son_jest
 
-                    if davranis == "kaydirma":
+                    davranis = "jest"
+                    if not jest_aktif:
+                        parmak_kodu = parmak_durumlari_bul(koordinatlar)
+                        ham_davranis = dinamik_durum_belirle(
+                            parmak_kodu,
+                            imlec_durdurma_kodu=imlec_durdurma_kodu,
+                            kaydirma_kodu=kaydirma_kodu,
+                        )
+                        # Sürükleme aktifken el şekli değişse bile parmak bırakılana kadar kesme
+                        davranis = (
+                            "fare" if fare.sol_basili else durum_filtresi.guncelle(ham_davranis)
+                        )
+
+                    if davranis == "jest":
+                        tiklama.sifirla()
+                        kaydirma_motoru.sifirla()
+                        imlec_fx = koordinatlar[imlec_noktasi][1]
+                        imlec_fy = koordinatlar[imlec_noktasi][2]
+                        _, _, el_boyutu = isaret_govde_tik_orani(koordinatlar)
+                        if onceki_x is None or onceki_y is None:
+                            onceki_x, onceki_y = fare.imlec_konumu()
+                        if kontrol_tipi == "lazer_isaret":
+                            lazer_isaret.guncelle(
+                                koordinatlar[5][1],
+                                koordinatlar[5][2],
+                                imlec_fx,
+                                imlec_fy,
+                                el_boyutu,
+                                gercek_genislik,
+                                gercek_yukseklik,
+                                ekran_genislik,
+                                ekran_yukseklik,
+                                dt=dt,
+                                hareket_izni=False,
+                                eklem6=(koordinatlar[6][1], koordinatlar[6][2]),
+                                eklem7=(koordinatlar[7][1], koordinatlar[7][2]),
+                            )
+                        elif kontrol_tipi == "gizli_ekran":
+                            gizli_ekran.guncelle(
+                                imlec_fx,
+                                imlec_fy,
+                                gercek_genislik,
+                                gercek_yukseklik,
+                                ekran_genislik,
+                                ekran_yukseklik,
+                                dt=dt,
+                                hareket_izni=False,
+                            )
+                        elif kontrol_tipi == "kayan_ekran":
+                            kayan_ekran.guncelle(
+                                imlec_fx,
+                                imlec_fy,
+                                onceki_x,
+                                onceki_y,
+                                ekran_genislik,
+                                ekran_yukseklik,
+                                dt=dt,
+                                hareket_izni=False,
+                                el_boyutu_px=el_boyutu,
+                            )
+                        else:
+                            touchpad.guncelle(
+                                imlec_fx,
+                                imlec_fy,
+                                onceki_x,
+                                onceki_y,
+                                gercek_genislik,
+                                gercek_yukseklik,
+                                ekran_genislik,
+                                ekran_yukseklik,
+                                hareket_izni=False,
+                                el_boyutu_px=el_boyutu,
+                            )
+                        aktif_etiket = f"JEST: {jest_son_etiketi}"
+                        aktif_renk = (255, 220, 0)
+                        if cizim_goster:
+                            cv2.putText(
+                                kare,
+                                f"Jest: {jest_son_etiketi or '-'}",
+                                (gercek_genislik - 155, 52),
+                                cv2.FONT_HERSHEY_SIMPLEX,
+                                0.5,
+                                (255, 220, 0),
+                                1,
+                                cv2.LINE_AA,
+                            )
+
+                    elif davranis == "kaydirma":
                         # 4 parmak (01111): elin dikey hareketiyle sayfa kaydır
                         fare.sol_birak()
                         gizli_ekran.sifirla()
@@ -419,8 +526,6 @@ def main() -> None:
                         tik_surukle.sifirla()
                         if sistem_komut_yoneticisi is not None and sistem_komutlar_aktif:
                             sistem_komut_yoneticisi.sifirla()
-                            jest_son_aday = None
-                            jest_aday_sayaci = 0
                         hedef_koruma.sifirla()
                         onceki_x, onceki_y = None, None
                         gecis_bekleme_karesi = 2
@@ -448,10 +553,6 @@ def main() -> None:
                         kaydirma_motoru.sifirla()
                         tiklama.sifirla()
                         tik_surukle.sifirla()
-                        if sistem_komut_yoneticisi is not None and sistem_komutlar_aktif:
-                            sistem_komut_yoneticisi.sifirla()
-                            jest_son_aday = None
-                            jest_aday_sayaci = 0
                         hedef_koruma.sifirla()
                         onceki_x, onceki_y = None, None
                         gecis_bekleme_karesi = 2
@@ -484,10 +585,6 @@ def main() -> None:
 
                         if gecis_bekleme_karesi > 0:
                             gecis_bekleme_karesi -= 1
-                            if sistem_komut_yoneticisi is not None and sistem_komutlar_aktif:
-                                sistem_komut_yoneticisi.sifirla()
-                                jest_son_aday = None
-                                jest_aday_sayaci = 0
                             onceki_x, onceki_y = fare.imlec_konumu()
                             if kontrol_tipi == "lazer_isaret":
                                 lazer_isaret.guncelle(
@@ -620,49 +717,6 @@ def main() -> None:
                                 if not surukleme_aktif
                                 else 0.0
                             )
-
-                            jest_imlec_kilitli = False
-                            if sistem_komut_yoneticisi is not None and sistem_komutlar_aktif:
-                                if (
-                                    not tiklama.basili
-                                    and not surukleme_aktif
-                                    and not kisa_tik_kilidi
-                                    and tik_yaklasimi == 0.0
-                                ):
-                                    tetiklenen_jest_komut = sistem_komut_yoneticisi.isle(
-                                        koordinatlar, simdi=time.monotonic()
-                                    )
-                                    if tetiklenen_jest_komut is not None:
-                                        son_acilan_metin = f"KOMUT: {tetiklenen_jest_komut}"
-                                        son_acilan_bitis = simdi + 1.5
-                                        print(f"[JEST KOMUT] {tetiklenen_jest_komut}")
-
-                                    aktif_jest = (
-                                        sistem_komut_yoneticisi.son_jest
-                                        if sistem_komut_yoneticisi.imlec_kilitli_mi
-                                        else None
-                                    )
-                                    if aktif_jest is not None and aktif_jest == jest_son_aday:
-                                        jest_aday_sayaci += 1
-                                    elif aktif_jest is not None:
-                                        jest_son_aday = aktif_jest
-                                        jest_aday_sayaci = 1
-                                    else:
-                                        jest_son_aday = None
-                                        jest_aday_sayaci = 0
-                                else:
-                                    sistem_komut_yoneticisi.sifirla()
-                                    jest_son_aday = None
-                                    jest_aday_sayaci = 0
-
-                                jest_imlec_kilitli = (
-                                    sistem_komut_yoneticisi.son_jest == "orta_kistirma"
-                                    or (
-                                        sistem_komut_yoneticisi.imlec_kilitli_mi
-                                        and jest_aday_sayaci >= 3
-                                    )
-                                )
-                                imlec_kilitli = imlec_kilitli or jest_imlec_kilitli
 
                             if kontrol_tipi == "lazer_isaret":
                                 fare_x, fare_y = lazer_isaret.guncelle(
@@ -833,10 +887,6 @@ def main() -> None:
                                     imlec_rengi = (0, 255, 0)
                                     aktif_etiket = son_tik_etiketi
                                     aktif_renk = (0, 255, 0)
-                                elif jest_imlec_kilitli:
-                                    imlec_rengi = (0, 220, 255)
-                                    aktif_etiket = f"JEST: {sistem_komut_yoneticisi.son_jest}"
-                                    aktif_renk = (0, 220, 255)
                                 elif tik_yaklasimi >= 0.35 or imlec_kilitli:
                                     imlec_rengi = (0, 255, 180)
                                     aktif_etiket = "HEDEF KILIT"
@@ -897,10 +947,6 @@ def main() -> None:
                                     )
                 else:
                     kayip_kare_sayaci += 1
-                    if sistem_komut_yoneticisi is not None and sistem_komutlar_aktif:
-                        sistem_komut_yoneticisi.sifirla()
-                        jest_son_aday = None
-                        jest_aday_sayaci = 0
                     if kayip_kare_sayaci >= el_kayip_toleransi:
                         fare.sol_birak()
                         onceki_x, onceki_y = None, None
@@ -913,6 +959,8 @@ def main() -> None:
                         kaydirma_motoru.sifirla()
                         tiklama.sifirla()
                         tik_surukle.sifirla()
+                        if sistem_komut_yoneticisi is not None:
+                            sistem_komut_yoneticisi.sifirla()
 
             if cizim_goster:
                 if not duraklatildi:
@@ -976,13 +1024,9 @@ def main() -> None:
                 tik_surukle.sifirla()
                 if sistem_komut_yoneticisi is not None:
                     sistem_komut_yoneticisi.sifirla()
-                    jest_son_aday = None
-                    jest_aday_sayaci = 0
             if tus == ord("c") and sistem_komut_yoneticisi is not None:
                 sistem_komutlar_aktif = not sistem_komutlar_aktif
                 sistem_komut_yoneticisi.sifirla()
-                jest_son_aday = None
-                jest_aday_sayaci = 0
                 son_acilan_metin = (
                     "JEST KOMUTLARI: ACIK" if sistem_komutlar_aktif else "JEST KOMUTLARI: KAPALI"
                 )

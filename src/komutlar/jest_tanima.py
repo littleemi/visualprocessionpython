@@ -1,16 +1,17 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 PARMAK_EKLEMLERI = {
-    "isaret": (8, 6),
-    "orta": (12, 10),
-    "yuzuk": (16, 14),
-    "serce": (20, 18),
+    "isaret": (8, 6, 5),
+    "orta": (12, 10, 9),
+    "yuzuk": (16, 14, 13),
+    "serce": (20, 18, 17),
 }
 
 
-def _nokta(koordinatlar: list[list[int]], indeks: int) -> tuple[float, float]:
+def _nokta(koordinatlar: Sequence[Sequence[int | float]], indeks: int) -> tuple[float, float]:
     return float(koordinatlar[indeks][1]), float(koordinatlar[indeks][2])
 
 
@@ -18,11 +19,23 @@ def _mesafe(p1: tuple[float, float], p2: tuple[float, float]) -> float:
     return math.hypot(p2[0] - p1[0], p2[1] - p1[1])
 
 
-def _el_boyutu(koordinatlar: list[list[int]]) -> float:
+def _nokta_segment_mesafesi(
+    p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]
+) -> float:
+    abx = b[0] - a[0]
+    aby = b[1] - a[1]
+    uzunluk_kare = abx * abx + aby * aby
+    if uzunluk_kare <= 1e-12:
+        return _mesafe(p, a)
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * abx + (p[1] - a[1]) * aby) / uzunluk_kare))
+    return _mesafe(p, (a[0] + t * abx, a[1] + t * aby))
+
+
+def _el_boyutu(koordinatlar: Sequence[Sequence[int | float]]) -> float:
     return _mesafe(_nokta(koordinatlar, 0), _nokta(koordinatlar, 9))
 
 
-def parmak_durumlari(koordinatlar: list[list[int]]) -> dict[str, bool]:
+def parmak_durumlari(koordinatlar: Sequence[Sequence[int | float]]) -> dict[str, bool]:
     if len(koordinatlar) < 21:
         return {}
 
@@ -33,26 +46,31 @@ def parmak_durumlari(koordinatlar: list[list[int]]) -> dict[str, bool]:
 
     bas_uc = _nokta(koordinatlar, 4)
     bas_eklem = _nokta(koordinatlar, 3)
+    bas_kok = _nokta(koordinatlar, 2)
 
-    # Başparmak avuca katlandığı için serçe ve avuç merkezine göre mesafe daha kararlı
+    # Başparmak avuca katlandığı için serçe, bilek ve avuç merkezine göre mesafe daha kararlı
     bas_acik = (
         el_boyutu > 1e-6
-        and _mesafe(bas_uc, serce_koku) > _mesafe(bas_eklem, serce_koku) * 1.06
         and _mesafe(bas_uc, orta_koku) > el_boyutu * 0.48
+        and (
+            _mesafe(bas_uc, serce_koku) > _mesafe(bas_eklem, serce_koku) * 1.05
+            or _mesafe(bas_uc, bilek) > _mesafe(bas_kok, bilek) * 1.15
+        )
     )
 
     durumlar: dict[str, bool] = {"basparmak": bas_acik}
 
     # Bileğe olan uzaklık kıyası, el biraz yatıkken bile (özellikle 👍/👎) doğru sonuç verir
-    for ad, (uc, orta_eklem) in PARMAK_EKLEMLERI.items():
+    for ad, (uc, orta_eklem, kok) in PARMAK_EKLEMLERI.items():
         uc_mesafe = _mesafe(_nokta(koordinatlar, uc), bilek)
         eklem_mesafe = _mesafe(_nokta(koordinatlar, orta_eklem), bilek)
-        durumlar[ad] = uc_mesafe > eklem_mesafe * 1.12
+        kok_mesafe = _mesafe(_nokta(koordinatlar, kok), bilek)
+        durumlar[ad] = uc_mesafe > eklem_mesafe * 1.10 and uc_mesafe > kok_mesafe * 1.12
 
     return durumlar
 
 
-def jest_tani(koordinatlar: list[list[int]]) -> str | None:
+def jest_tani(koordinatlar: Sequence[Sequence[int | float]]) -> str | None:
     if len(koordinatlar) < 21:
         return None
 
@@ -71,14 +89,23 @@ def jest_tani(koordinatlar: list[list[int]]) -> str | None:
     if isaret and serce and not orta and not yuzuk:
         return "boynuz"
 
-    # Orta + başparmak kıstırma (sağ tık); sol tıkla karışmasın diye işaret açık olmalı
+    # Orta + başparmak kıstırma (sağ tık); 1 parmak lazer dokunuşu (6..7 segmenti) ile karışmamalı
     bas_uc = _nokta(koordinatlar, 4)
     isaret_uc = _nokta(koordinatlar, 8)
     orta_uc = _nokta(koordinatlar, 12)
     orta_oran = _mesafe(bas_uc, orta_uc) / el_boyutu
     isaret_oran = _mesafe(bas_uc, isaret_uc) / el_boyutu
+    govde_oran = (
+        _nokta_segment_mesafesi(bas_uc, _nokta(koordinatlar, 6), _nokta(koordinatlar, 7))
+        / el_boyutu
+    )
 
-    if isaret and orta_oran < 0.34 and isaret_oran > 0.45:
+    if (
+        (isaret or yuzuk)
+        and orta_oran < 0.38
+        and isaret_oran > max(0.38, orta_oran * 1.35)
+        and (yuzuk or serce or orta_oran < govde_oran * 0.85)
+    ):
         return "orta_kistirma"
 
     if bas and isaret and orta and yuzuk and serce:
@@ -91,11 +118,11 @@ def jest_tani(koordinatlar: list[list[int]]) -> str | None:
         bas_kok = _nokta(koordinatlar, 2)
         dx = bas_uc[0] - bas_kok[0]
         dy = bas_uc[1] - bas_kok[1]
-        if abs(dy) > abs(dx) and abs(dy) > el_boyutu * 0.35:
+        if abs(dy) > abs(dx) * 0.85 and abs(dy) > el_boyutu * 0.30:
             return "basparmak_yukari" if dy < 0 else "basparmak_asagi"
         return None
 
-    if not bas and isaret and orta and not yuzuk and not serce:
+    if isaret and orta and not yuzuk and not serce:
         return "baris"
 
     return None

@@ -122,6 +122,46 @@ def _macos_kisayol(tuslar: list[str]) -> bool:
     return True
 
 
+def _macos_sag_tik() -> bool:
+    """macOS'ta mevcut imleç konumuna doğrudan Quartz sağ tık olayı gönderir."""
+    import Quartz
+
+    kaynak = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
+    konum_olayi = Quartz.CGEventCreate(None)
+    if konum_olayi is None:
+        return False
+    konum = Quartz.CGEventGetLocation(konum_olayi)
+    tap = Quartz.kCGSessionEventTap
+
+    bas = Quartz.CGEventCreateMouseEvent(
+        kaynak, Quartz.kCGEventRightMouseDown, konum, Quartz.kCGMouseButtonRight
+    )
+    birak = Quartz.CGEventCreateMouseEvent(
+        kaynak, Quartz.kCGEventRightMouseUp, konum, Quartz.kCGMouseButtonRight
+    )
+    if bas is None or birak is None:
+        return False
+
+    Quartz.CGEventPost(tap, bas)
+    time.sleep(0.015)
+    Quartz.CGEventPost(tap, birak)
+    return True
+
+
+def _macos_kaydir(miktar: int) -> bool:
+    """macOS'ta gecikmesiz piksel tabanlı Quartz kaydırma olayı gönderir."""
+    import Quartz
+
+    kaynak = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
+    olay = Quartz.CGEventCreateScrollWheelEvent(
+        kaynak, Quartz.kCGScrollEventUnitPixel, 1, int(miktar * 14)
+    )
+    if olay is None:
+        return False
+    Quartz.CGEventPost(Quartz.kCGSessionEventTap, olay)
+    return True
+
+
 def kisayol_coz(komut_adi: str, platform: str = sys.platform) -> list[str] | None:
     if not komut_adi.startswith("kisayol:"):
         return None
@@ -214,9 +254,21 @@ class KomutYurutucu:
         if self.kuru_calistirma:
             self.gecmis.append(f"kaydir:{miktar}")
             return
+        if self.platform == "darwin":
+            try:
+                if _macos_kaydir(miktar):
+                    return
+            except Exception:
+                pass
         self._gui().scroll(int(miktar))
 
     def _sag_tik(self) -> None:
+        if self.platform == "darwin":
+            try:
+                if _macos_sag_tik():
+                    return
+            except Exception:
+                pass
         self._gui().rightClick()
 
     def _cift_tik(self) -> None:
@@ -267,7 +319,11 @@ class KomutYurutucu:
         hedef = self.ekran_goruntusu_klasoru / dosya_adi
 
         if self.platform == "darwin":
-            subprocess.run(["screencapture", "-x", str(hedef)], check=False)
+            subprocess.Popen(
+                ["screencapture", "-x", str(hedef)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
         else:
             self._gui().screenshot(str(hedef))
 

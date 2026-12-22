@@ -1,9 +1,10 @@
 {
   "genel": {
     "aktif": true,
-    "onay_karesi": 4,
-    "varsayilan_bekleme_sn": 0.8,
-    "tekrar_bekleme_sn": 0.3
+    "onay_karesi": 3,
+    "kayip_toleransi": 1,
+    "varsayilan_bekleme_sn": 0.7,
+    "tekrar_bekleme_sn": 0.28
   },
   "tekrarli_jestler": [
     "basparmak_yukari",
@@ -11,9 +12,10 @@
   ],
   "hareketler": {
     "kaydirma_jesti": "baris",
-    "kaydirma_hassasiyet": 0.25,
-    "kaydirma_olu_bolge_px": 3.0,
-    "kaydirma_ters_yon": false
+    "kaydirma_hassasiyet": 0.85,
+    "kaydirma_olu_bolge_px": 0.8,
+    "kaydirma_ters_yon": false,
+    "kaydirma_kayip_toleransi": 3
   },
   "eslemeler": {
     "orta_kistirma": "sag_tik",

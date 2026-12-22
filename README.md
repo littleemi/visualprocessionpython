@@ -16,7 +16,7 @@ Kamera görüntüsü üzerinden gerçek zamanlı el takibi (MediaPipe Hands + Op
 
 ### Sistem ve Medya Jest Komutları (`configs/komutlar.json`, `'c'` ile aç/kapa)
 
-Varsayılan olarak saf fare gezinmesiyle çakışmaması için kapalı başlar; çalışma anında **`c`** tuşuyla (veya `configs/komutlar.json` içinde `"aktif": true` yaparak) anında açılabilir:
+`configs/komutlar.json` içinde `"aktif": true` ayarı sayesinde başlangıçta açık gelir; çalışma anında **`c`** tuşuyla istediğiniz zaman açıp kapatabilirsiniz:
 
 | Jest | Komut | İşlev |
 | :--- | :--- | :--- |

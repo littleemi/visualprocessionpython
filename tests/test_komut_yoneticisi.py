@@ -41,6 +41,26 @@ class DurumMakinesiTestleri(unittest.TestCase):
         # 0.3 sn geçince eli bırakmadan tekrar tetiklenmeli
         self.assertEqual(makine.guncelle("basparmak_yukari", simdi=1.4), "basparmak_yukari")
 
+    def test_kayip_toleransi_tek_kare_kopmayi_tolere_eder(self) -> None:
+        makine = JestDurumMakinesi(onay_karesi=3, bekleme_sn=0.5, kayip_toleransi=1)
+
+        # Onay ortasında 1 karelik None sayacı sıfırlamamalı
+        self.assertIsNone(makine.guncelle("yumruk", simdi=1.0))
+        self.assertIsNone(makine.guncelle(None, simdi=1.03))
+        self.assertIsNone(makine.guncelle("yumruk", simdi=1.06))
+        self.assertEqual(makine.guncelle("yumruk", simdi=1.09), "yumruk")
+
+        # Kilitli tek seferlik jestte 1 karelik kopma çift tetikleme yapmamalı
+        self.assertIsNone(makine.guncelle(None, simdi=1.2))
+        self.assertIsNone(makine.guncelle("yumruk", simdi=2.0))
+
+        # Tolerans aşılınca (2 ardışık None) kilit sıfırlanıp yeniden tetiklenebilmeli
+        self.assertIsNone(makine.guncelle(None, simdi=2.05))
+        self.assertIsNone(makine.guncelle(None, simdi=2.08))
+        self.assertIsNone(makine.guncelle("yumruk", simdi=2.11))
+        self.assertIsNone(makine.guncelle("yumruk", simdi=2.14))
+        self.assertEqual(makine.guncelle("yumruk", simdi=2.17), "yumruk")
+
 
 class KomutYoneticisiTestleri(unittest.TestCase):
     def test_ayar_yukle_ozel_dosya_ve_varsayilan(self) -> None:

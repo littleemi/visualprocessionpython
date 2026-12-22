@@ -69,6 +69,7 @@ class JestTanimaTestleri(unittest.TestCase):
 
     def test_baris_ve_boynuz(self) -> None:
         self.assertEqual(jest_tani(el_olustur(isaret=True, orta=True)), "baris")
+        self.assertEqual(jest_tani(el_olustur(bas="acik", isaret=True, orta=True)), "baris")
         self.assertEqual(jest_tani(el_olustur(isaret=True, serce=True)), "boynuz")
         self.assertEqual(jest_tani(el_olustur(bas="acik", isaret=True, serce=True)), "boynuz")
 
@@ -88,6 +89,17 @@ class JestTanimaTestleri(unittest.TestCase):
         sol_tik[4] = [4, 175, 115]
         sol_tik[8] = [8, 170, 105]
         self.assertNotEqual(jest_tani(sol_tik), "orta_kistirma")
+
+        # İşaret hafif bükülü olsa da yüzük + serçe açıkken orta kıstırma tanınmalı
+        bukulu_sag_tik = el_olustur(isaret=False, orta=False, yuzuk=True, serce=True)
+        bukulu_sag_tik[4] = [4, 195, 200]
+        bukulu_sag_tik[12] = [12, 205, 202]
+        self.assertEqual(jest_tani(bukulu_sag_tik), "orta_kistirma")
+
+        # Tek parmak işaret ederken başparmağın işaret gövdesine (6) dokunması sağ tık olmamalı
+        govde_tik = el_olustur(isaret=True, orta=False, yuzuk=False, serce=False)
+        govde_tik[4] = [4, govde_tik[6][1], govde_tik[6][2]]
+        self.assertNotEqual(jest_tani(govde_tik), "orta_kistirma")
 
 
 if __name__ == "__main__":
