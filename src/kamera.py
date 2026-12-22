@@ -92,7 +92,8 @@ def main() -> None:
 
     print("Fare ve el komutu kontrolü devrede!")
     print("İmleç: Avuç merkezi | Sol Tık: Baş+İşaret | Sağ Tık: Baş+Orta")
-    print("Jestler -> Yumruk: Oynat/Duraklat | Başparmak Yukarı/Aşağı: Ses | Boynuz: Ekran Görüntüsü")
+    print("Sabit Jestler -> Yumruk: Oynat/Duraklat | Başparmak Yukarı/Aşağı: Ses | Boynuz: Ekran Görüntüsü")
+    print("Hareketler -> 2 Parmak Dikey: Kaydır | 3 Parmak Sağa/Sola Savur: Sekme Değiştir")
     print("Kısayollar -> Duraklat: 'p' | Komutlar: 'c' | Çizim: 'd' | Çıkış: 'q'")
 
     try:

@@ -9,11 +9,23 @@
     "basparmak_yukari",
     "basparmak_asagi"
   ],
+  "hareketler": {
+    "kaydirma_jesti": "baris",
+    "kaydirma_hassasiyet": 0.25,
+    "kaydirma_olu_bolge_px": 3.0,
+    "kaydirma_ters_yon": false,
+    "savurma_jesti": "uc_parmak",
+    "savurma_esik_orani": 0.85,
+    "savurma_pencere_sn": 0.35,
+    "savurma_bekleme_sn": 0.8
+  },
   "eslemeler": {
     "orta_kistirma": "sag_tik",
     "yumruk": "medya_oynat_duraklat",
     "basparmak_yukari": "ses_ac",
     "basparmak_asagi": "ses_kis",
-    "boynuz": "ekran_goruntusu"
+    "boynuz": "ekran_goruntusu",
+    "savurma_sag": "sonraki_sekme",
+    "savurma_sol": "onceki_sekme"
   }
 }
