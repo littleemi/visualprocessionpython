@@ -67,9 +67,8 @@ class JestTanimaTestleri(unittest.TestCase):
         self.assertEqual(jest_tani(yumruk), "yumruk")
         self.assertFalse(any(parmak_durumlari(yumruk).values()))
 
-    def test_baris_uc_parmak_ve_boynuz(self) -> None:
+    def test_baris_ve_boynuz(self) -> None:
         self.assertEqual(jest_tani(el_olustur(isaret=True, orta=True)), "baris")
-        self.assertEqual(jest_tani(el_olustur(isaret=True, orta=True, yuzuk=True)), "uc_parmak")
         self.assertEqual(jest_tani(el_olustur(isaret=True, serce=True)), "boynuz")
         self.assertEqual(jest_tani(el_olustur(bas="acik", isaret=True, serce=True)), "boynuz")
 

@@ -20,6 +20,7 @@ from src.fare_kontrol import (
     koordinat_esle,
 )
 from src.komutlar.komut_yoneticisi import KomutYoneticisi, komut_ayari_yukle
+from src.komutlar.komut_yurutucu import macos_erisilebilirlik_izni_var_mi
 
 
 def _kamera_ac(cihaz_indeksi: int, genislik: int, yukseklik: int) -> cv2.VideoCapture:
@@ -91,9 +92,14 @@ def main() -> None:
     onceki_zaman = time.perf_counter()
 
     print("Fare ve el komutu kontrolü devrede!")
+    if not macos_erisilebilirlik_izni_var_mi():
+        print(
+            "[UYARI] macOS Erişilebilirlik izni kapalı! Tıklama ve klavye kısayolları çalışmaz.\n"
+            "        Sistem Ayarları -> Gizlilik ve Güvenlik -> Erişilebilirlik altından Terminali açın."
+        )
     print("İmleç: Avuç merkezi | Sol Tık: Baş+İşaret | Sağ Tık: Baş+Orta")
     print("Sabit Jestler -> Yumruk: Oynat/Duraklat | Başparmak Yukarı/Aşağı: Ses | Boynuz: Ekran Görüntüsü")
-    print("Hareketler -> 2 Parmak Dikey: Kaydır | 3 Parmak Sağa/Sola Savur: Sekme Değiştir")
+    print("Hareket -> 2 Parmak Dikey: Akıcı Sayfa Kaydır")
     print("Kısayollar -> Duraklat: 'p' | Komutlar: 'c' | Çizim: 'd' | Çıkış: 'q'")
 
     try:

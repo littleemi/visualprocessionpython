@@ -98,9 +98,6 @@ def jest_tani(koordinatlar: list[list[int]]) -> str | None:
     if not bas and isaret and orta and not yuzuk and not serce:
         return "baris"
 
-    if not bas and isaret and orta and yuzuk and not serce:
-        return "uc_parmak"
-
     return None
 
 

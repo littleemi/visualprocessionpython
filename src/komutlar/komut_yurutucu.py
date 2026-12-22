@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -38,6 +39,82 @@ def _macos_ses_degistir(delta: int) -> None:
         f"set volume output volume (cur + {delta})"
     )
     subprocess.run(["osascript", "-e", betik], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def macos_erisilebilirlik_izni_var_mi() -> bool:
+    if sys.platform != "darwin":
+        return True
+    try:
+        from ctypes import c_bool, cdll
+
+        app = cdll.LoadLibrary(
+            "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices"
+        )
+        app.AXIsProcessTrusted.restype = c_bool
+        return bool(app.AXIsProcessTrusted())
+    except Exception:
+        return True
+
+
+def _macos_kisayol(tuslar: list[str]) -> bool:
+    """macOS'ta modifier bas-tut + CGEventSetFlags sırasıyla gerçek kısayol gönderir."""
+    import Quartz
+    from pyautogui._pyautogui_osx import keyboardMapping
+
+    modifier_bilgi = {
+        "command": (55, Quartz.kCGEventFlagMaskCommand),
+        "cmd": (55, Quartz.kCGEventFlagMaskCommand),
+        "ctrl": (59, Quartz.kCGEventFlagMaskControl),
+        "control": (59, Quartz.kCGEventFlagMaskControl),
+        "shift": (56, Quartz.kCGEventFlagMaskShift),
+        "alt": (58, Quartz.kCGEventFlagMaskAlternate),
+        "option": (58, Quartz.kCGEventFlagMaskAlternate),
+    }
+
+    bayrak = 0
+    modifier_kodlari: list[int] = []
+    ana_tuslar: list[int] = []
+    for tus in tuslar:
+        if tus in modifier_bilgi:
+            kod, maske = modifier_bilgi[tus]
+            bayrak |= maske
+            if kod not in modifier_kodlari:
+                modifier_kodlari.append(kod)
+        else:
+            kod = keyboardMapping.get(tus)
+            if kod is None:
+                return False
+            ana_tuslar.append(kod)
+
+    if not ana_tuslar:
+        return False
+
+    kaynak = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
+    tap = Quartz.kCGSessionEventTap
+
+    for mod_kod in modifier_kodlari:
+        ev = Quartz.CGEventCreateKeyboardEvent(kaynak, mod_kod, True)
+        Quartz.CGEventSetFlags(ev, bayrak)
+        Quartz.CGEventPost(tap, ev)
+    if modifier_kodlari:
+        time.sleep(0.015)
+
+    for kod in ana_tuslar:
+        bas = Quartz.CGEventCreateKeyboardEvent(kaynak, kod, True)
+        birak = Quartz.CGEventCreateKeyboardEvent(kaynak, kod, False)
+        if bayrak:
+            Quartz.CGEventSetFlags(bas, bayrak)
+            Quartz.CGEventSetFlags(birak, bayrak)
+        Quartz.CGEventPost(tap, bas)
+        time.sleep(0.015)
+        Quartz.CGEventPost(tap, birak)
+        time.sleep(0.015)
+
+    for mod_kod in reversed(modifier_kodlari):
+        ev = Quartz.CGEventCreateKeyboardEvent(kaynak, mod_kod, False)
+        Quartz.CGEventSetFlags(ev, 0)
+        Quartz.CGEventPost(tap, ev)
+    return True
 
 
 def kisayol_coz(komut_adi: str, platform: str = sys.platform) -> list[str] | None:
@@ -115,11 +192,16 @@ class KomutYurutucu:
 
         self.gecmis.append(komut_adi)
         if not self.kuru_calistirma:
-            if len(tuslar) == 1:
-                self._gui().press(tuslar[0])
-            else:
-                self._gui().hotkey(*tuslar)
+            self._kisayol_gonder(tuslar)
         return True
+
+    def _kisayol_gonder(self, tuslar: list[str]) -> None:
+        if self.platform == "darwin" and _macos_kisayol(tuslar):
+            return
+        if len(tuslar) == 1:
+            self._gui().press(tuslar[0])
+        else:
+            self._gui().hotkey(*tuslar)
 
     def kaydir(self, miktar: int) -> None:
         if miktar == 0:
@@ -184,13 +266,8 @@ class KomutYurutucu:
             self._gui().screenshot(str(hedef))
 
     def _sonraki_sekme(self) -> None:
-        if self.platform == "darwin":
-            self._gui().hotkey("command", "shift", "]")
-        else:
-            self._gui().hotkey("ctrl", "tab")
+        # Ctrl+Tab hem macOS (klavye düzeninden bağımsız) hem Windows'ta sekme değiştirir
+        self._kisayol_gonder(["ctrl", "tab"])
 
     def _onceki_sekme(self) -> None:
-        if self.platform == "darwin":
-            self._gui().hotkey("command", "shift", "[")
-        else:
-            self._gui().hotkey("ctrl", "shift", "tab")
+        self._kisayol_gonder(["ctrl", "shift", "tab"])

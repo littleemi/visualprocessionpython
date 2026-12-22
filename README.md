@@ -8,7 +8,7 @@ Kamera görüntüsü üzerinden gerçek zamanlı el takibi (MediaPipe Hands + Op
 - Aktif çerçeve payı (ekran köşelerine rahat erişim) ve EMA imleç yumuşatma
 - El boyutuna göre normalize edilmiş baş parmak–işaret parmağı kıstırma (pinch) sol tıklaması
 - Sabit el pozlarıyla sistem komutları (sağ tık, ses aç/kıs, medya oynat/duraklat, ekran görüntüsü)
-- Hareketli jestler: iki parmakla akıcı sayfa kaydırma (scroll) ve üç parmakla yatay savurma (sekme değiştirme)
+- Hareketli jest: iki parmakla akıcı sayfa kaydırma (scroll)
 - `configs/ayarlar.json` ve `configs/komutlar.json` ile özelleştirilebilir fare, jest ve özel klavye kısayolları
 - Hem Windows hem macOS desteği, anlık FPS ve aktif jest/komut göstergesi
 
@@ -23,7 +23,6 @@ Kamera görüntüsü üzerinden gerçek zamanlı el takibi (MediaPipe Hands + Op
 | Başparmak yukarı / aşağı | Ses aç / kıs (basılı tuttukça devam eder) |
 | Boynuz (işaret + serçe) | Ekran görüntüsü (`ekran_goruntuleri/`) |
 | İki parmak dikey hareket | Akıcı sayfa kaydırma (scroll) |
-| Üç parmak sağa / sola savurma | Sonraki / önceki sekme |
 
 `configs/komutlar.json` içindeki `eslemeler` bölümünde hazır komutların yanında `"kisayol:mod+c"` biçiminde kendi klavye kısayollarınızı da tanımlayabilirsiniz (`mod` macOS'ta `command`, Windows'ta `ctrl` olarak çalışır).
 
