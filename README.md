@@ -2,13 +2,30 @@
 
 Kamera görüntüsü üzerinden gerçek zamanlı el takibi (MediaPipe Hands + OpenCV) ile bilgisayar faresini kontrol eden Python projesi.
 
-## Özellikler (v0.1)
+## Özellikler
 
 - Kamera görüntüsünden tek el eklem noktalarını (21 landmark) tespit etme
 - Aktif çerçeve payı (ekran köşelerine rahat erişim) ve EMA imleç yumuşatma
-- El boyutuna göre normalize edilmiş baş parmak–işaret parmağı kıstırma (pinch) tıklaması
-- `configs/ayarlar.json` üzerinden yapılandırılabilir kamera, takip ve fare ayarları
-- Anlık FPS göstergesi ve `p` tuşu ile kontrolü duraklatma/devam ettirme
+- El boyutuna göre normalize edilmiş baş parmak–işaret parmağı kıstırma (pinch) sol tıklaması
+- Sabit el pozlarıyla sistem komutları (sağ tık, ses aç/kıs, medya oynat/duraklat, ekran görüntüsü)
+- Hareketli jestler: iki parmakla akıcı sayfa kaydırma (scroll) ve üç parmakla yatay savurma (sekme değiştirme)
+- `configs/ayarlar.json` ve `configs/komutlar.json` ile özelleştirilebilir fare, jest ve özel klavye kısayolları
+- Hem Windows hem macOS desteği, anlık FPS ve aktif jest/komut göstergesi
+
+## El Hareketleri ve Komutlar
+
+| Hareket | Aksiyon |
+|---|---|
+| Açık el (5 parmak) | Nötr / imleç taşıma |
+| Başparmak + işaret kıstır | Sol tık |
+| Başparmak + orta parmak kıstır | Sağ tık |
+| Yumruk | Medya oynat / duraklat |
+| Başparmak yukarı / aşağı | Ses aç / kıs (basılı tuttukça devam eder) |
+| Boynuz (işaret + serçe) | Ekran görüntüsü (`ekran_goruntuleri/`) |
+| İki parmak dikey hareket | Akıcı sayfa kaydırma (scroll) |
+| Üç parmak sağa / sola savurma | Sonraki / önceki sekme |
+
+`configs/komutlar.json` içindeki `eslemeler` bölümünde hazır komutların yanında `"kisayol:mod+c"` biçiminde kendi klavye kısayollarınızı da tanımlayabilirsiniz (`mod` macOS'ta `command`, Windows'ta `ctrl` olarak çalışır).
 
 ## Kurulum
 
@@ -44,7 +61,9 @@ python -m src.kamera
 ```
 
 Kısayollar:
-- `p`: El takibi ile fare kontrolünü duraklat / devam ettir
+- `p`: El takibi ve kontrolü duraklat / devam ettir
+- `c`: El komutlarını aç / kapat (sadece fare moduna geç)
+- `d`: İskelet çizimini aç / kapat
 - `q`: Uygulamadan çık
 
 ## Testler

@@ -27,6 +27,6 @@ fi
 echo ""
 echo "=================================================="
 echo "[2/2] Kamera uygulamasi baslatiliyor..."
-echo "Duraklat/Devam: 'p'  |  Cizim ac/kapat: 'd'  |  Cikis: 'q'"
+echo "Duraklat/Devam: 'p'  |  Komutlar: 'c'  |  Cizim: 'd'  |  Cikis: 'q'"
 echo "=================================================="
 "$PYTHON_EXE" -m src.kamera
