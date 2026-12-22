@@ -85,7 +85,7 @@
     "kaydirma_olu_bolge_px": 1.0,
     "durum_kararlilik_karesi": 4,
     "el_kayip_tolerans_karesi": 6,
-    "failsafe": true
+    "failsafe": false
   },
   "komutlar": {
     "aktif": false,

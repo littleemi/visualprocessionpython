@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from src.fare_kontrol import SistemFaresi
 from src.komutlar.durum_makinesi import JestDurumMakinesi
 from src.komutlar.komut_yoneticisi import KomutYoneticisi, komut_ayari_yukle
 from src.komutlar.komut_yurutucu import KomutYurutucu, kisayol_coz
@@ -118,6 +119,19 @@ class KomutYoneticisiTestleri(unittest.TestCase):
         self.assertTrue(yonetici.imlec_kilitli_mi)
         self.assertEqual(yonetici.isle(yumruk, simdi=1.15), "medya_oynat_duraklat")
         self.assertEqual(yurutucu.gecmis, ["medya_oynat_duraklat"])
+
+    def test_yurutucu_gui_failsafe_kapali_ve_sistem_faresi(self) -> None:
+        yurutucu = KomutYurutucu(kuru_calistirma=True)
+        gui = yurutucu._gui()
+        self.assertFalse(gui.FAILSAFE)
+
+        fare = SistemFaresi(failsafe=False)
+        genislik, yukseklik = fare.ekran_boyutu()
+        konum_x, konum_y = fare.imlec_konumu()
+        self.assertGreater(genislik, 0)
+        self.assertGreater(yukseklik, 0)
+        self.assertIsInstance(konum_x, float)
+        self.assertIsInstance(konum_y, float)
 
 
 if __name__ == "__main__":

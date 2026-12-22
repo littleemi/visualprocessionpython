@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import contextlib
 import subprocess
 import sys
 import time
+import warnings
 from datetime import datetime
 from pathlib import Path
 
@@ -30,7 +32,10 @@ def _macos_medya_tusu(tus_kodu: int) -> None:
             (tus_kodu << 16) | (durum << 8),
             -1,
         )
-        Quartz.CGEventPost(0, olay.CGEvent())
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            cg_olay = olay.CGEvent()
+        Quartz.CGEventPost(0, cg_olay)
 
 
 def _macos_ses_degistir(delta: int) -> None:
@@ -217,6 +222,7 @@ class KomutYurutucu:
             import pyautogui
 
             pyautogui.PAUSE = 0
+            pyautogui.FAILSAFE = False
             self._pyautogui = pyautogui
         return self._pyautogui
 
@@ -309,7 +315,8 @@ class KomutYurutucu:
 
     def _medya_oynat_duraklat(self) -> None:
         if self.platform == "darwin":
-            _macos_medya_tusu(_NX_OYNAT_DURAKLAT)
+            with contextlib.suppress(Exception):
+                _macos_medya_tusu(_NX_OYNAT_DURAKLAT)
         else:
             self._gui().press("playpause")
 

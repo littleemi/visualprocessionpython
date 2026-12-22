@@ -1605,7 +1605,7 @@ class KaydirmaMotoru:
 
 
 class SistemFaresi:
-    """Windows'ta doğrudan Win32 API (sıfır gecikme), diğer sistemlerde PyAutoGUI kullanır."""
+    """Windows'ta Win32 API, macOS'ta Quartz, diğer sistemlerde PyAutoGUI kullanır."""
 
     _MOUSEEVENTF_LEFTDOWN = 0x0002
     _MOUSEEVENTF_LEFTUP = 0x0004
@@ -1613,28 +1613,59 @@ class SistemFaresi:
 
     def __init__(self, failsafe: bool = True) -> None:
         self._windows_mi = sys.platform == "win32"
+        self._darwin_mi = False
+        self._failsafe = failsafe
         self._son_x: int | None = None
         self._son_y: int | None = None
         self._sol_basili = False
+        self._quartz = None
+        self._pyautogui = None
+
         if self._windows_mi:
             self._user32 = ctypes.windll.user32
             # Yüksek DPI ekranlarda doğru çözünürlük için DPI farkındalığı
             with contextlib.suppress(Exception):
                 self._user32.SetProcessDPIAware()
-        else:
-            import pyautogui
+            return
 
-            pyautogui.PAUSE = 0
-            pyautogui.FAILSAFE = failsafe
-            self._pyautogui = pyautogui
+        if sys.platform == "darwin":
+            try:
+                import Quartz
+
+                self._quartz = Quartz
+                self._darwin_mi = True
+                return
+            except ImportError:
+                pass
+
+        import pyautogui
+
+        pyautogui.PAUSE = 0
+        pyautogui.FAILSAFE = failsafe
+        self._pyautogui = pyautogui
 
     @property
     def sol_basili(self) -> bool:
         return self._sol_basili
 
+    def _quartz_fare_olayi(self, olay_tipi: int, x: float, y: float) -> None:
+        assert self._quartz is not None
+        olay = self._quartz.CGEventCreateMouseEvent(
+            None, olay_tipi, (x, y), self._quartz.kCGMouseButtonLeft
+        )
+        if olay is not None:
+            self._quartz.CGEventPost(self._quartz.kCGHIDEventTap, olay)
+
     def ekran_boyutu(self) -> tuple[int, int]:
         if self._windows_mi:
             return int(self._user32.GetSystemMetrics(0)), int(self._user32.GetSystemMetrics(1))
+        if self._darwin_mi and self._quartz is not None:
+            main_id = self._quartz.CGMainDisplayID()
+            return (
+                int(self._quartz.CGDisplayPixelsWide(main_id)),
+                int(self._quartz.CGDisplayPixelsHigh(main_id)),
+            )
+        assert self._pyautogui is not None
         boyut = self._pyautogui.size()
         return int(boyut.width), int(boyut.height)
 
@@ -1650,6 +1681,14 @@ class SistemFaresi:
                 return float(pt.x), float(pt.y)
             w, h = self.ekran_boyutu()
             return w / 2.0, h / 2.0
+        if self._darwin_mi and self._quartz is not None:
+            ev = self._quartz.CGEventCreate(None)
+            if ev is not None:
+                loc = self._quartz.CGEventGetLocation(ev)
+                return float(loc.x), float(loc.y)
+            w, h = self.ekran_boyutu()
+            return w / 2.0, h / 2.0
+        assert self._pyautogui is not None
         pos = self._pyautogui.position()
         return float(pos.x), float(pos.y)
 
@@ -1660,8 +1699,22 @@ class SistemFaresi:
         self._son_x, self._son_y = ix, iy
         if self._windows_mi:
             self._user32.SetCursorPos(ix, iy)
+        elif self._darwin_mi and self._quartz is not None:
+            olay_tipi = (
+                self._quartz.kCGEventLeftMouseDragged
+                if self._sol_basili
+                else self._quartz.kCGEventMouseMoved
+            )
+            self._quartz_fare_olayi(olay_tipi, float(ix), float(iy))
         else:
-            self._pyautogui.moveTo(ix, iy)
+            assert self._pyautogui is not None
+            if self._failsafe:
+                w, h = self.ekran_boyutu()
+                ix = max(1, min(w - 2, ix))
+                iy = max(1, min(h - 2, iy))
+                self._son_x, self._son_y = ix, iy
+            with contextlib.suppress(self._pyautogui.FailSafeException):
+                self._pyautogui.moveTo(ix, iy)
 
     def sol_bas(self) -> None:
         """Sol fare tuşunu basılı tutar (tıklama başlangıcı ve sürükle-bırak için)."""
@@ -1670,8 +1723,13 @@ class SistemFaresi:
         self._sol_basili = True
         if self._windows_mi:
             self._user32.mouse_event(self._MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+        elif self._darwin_mi and self._quartz is not None:
+            sx, sy = self.imlec_konumu()
+            self._quartz_fare_olayi(self._quartz.kCGEventLeftMouseDown, sx, sy)
         else:
-            self._pyautogui.mouseDown(button="left")
+            assert self._pyautogui is not None
+            with contextlib.suppress(self._pyautogui.FailSafeException):
+                self._pyautogui.mouseDown(button="left")
 
     def sol_birak(self) -> None:
         """Basılı sol fare tuşunu güvenli şekilde serbest bırakır."""
@@ -1680,8 +1738,13 @@ class SistemFaresi:
         self._sol_basili = False
         if self._windows_mi:
             self._user32.mouse_event(self._MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+        elif self._darwin_mi and self._quartz is not None:
+            sx, sy = self.imlec_konumu()
+            self._quartz_fare_olayi(self._quartz.kCGEventLeftMouseUp, sx, sy)
         else:
-            self._pyautogui.mouseUp(button="left")
+            assert self._pyautogui is not None
+            with contextlib.suppress(self._pyautogui.FailSafeException):
+                self._pyautogui.mouseUp(button="left")
 
     def sol_tik(self) -> None:
         if self._windows_mi:
@@ -1689,8 +1752,15 @@ class SistemFaresi:
             # Windows UI bileşenlerinin tıklamayı kaçırmaması için kısa basış süresi (15 ms)
             time.sleep(0.015)
             self._user32.mouse_event(self._MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+        elif self._darwin_mi and self._quartz is not None:
+            sx, sy = self.imlec_konumu()
+            self._quartz_fare_olayi(self._quartz.kCGEventLeftMouseDown, sx, sy)
+            time.sleep(0.012)
+            self._quartz_fare_olayi(self._quartz.kCGEventLeftMouseUp, sx, sy)
         else:
-            self._pyautogui.click()
+            assert self._pyautogui is not None
+            with contextlib.suppress(self._pyautogui.FailSafeException):
+                self._pyautogui.click()
 
     def kaydir(self, miktar: int) -> None:
         """Dikey sayfa kaydırma (pozitif = yukarı, negatif = aşağı)."""
@@ -1698,5 +1768,16 @@ class SistemFaresi:
             return
         if self._windows_mi:
             self._user32.mouse_event(self._MOUSEEVENTF_WHEEL, 0, 0, int(miktar), 0)
+        elif self._darwin_mi and self._quartz is not None:
+            piksel = int(round(miktar / 8.0))
+            if piksel == 0:
+                piksel = 1 if miktar > 0 else -1
+            olay = self._quartz.CGEventCreateScrollWheelEvent(
+                None, self._quartz.kCGScrollEventUnitPixel, 1, piksel
+            )
+            if olay is not None:
+                self._quartz.CGEventPost(self._quartz.kCGHIDEventTap, olay)
         else:
-            self._pyautogui.scroll(int(miktar))
+            assert self._pyautogui is not None
+            with contextlib.suppress(self._pyautogui.FailSafeException):
+                self._pyautogui.scroll(int(miktar))
