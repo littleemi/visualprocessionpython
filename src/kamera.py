@@ -53,6 +53,20 @@ def _sistem_komut_yoneticisi_olustur() -> tuple[Any | None, bool]:
     return KomutYoneticisi(ayarlar=ayarlar), False
 
 
+def _macos_erisilebilirlik_uyarisi_kontrol_et() -> None:
+    try:
+        from src.komutlar.komut_yurutucu import macos_erisilebilirlik_izni_var_mi
+    except ImportError:
+        return
+
+    if not macos_erisilebilirlik_izni_var_mi():
+        print(
+            "[UYARI] macOS Erisilebilirlik izni kapali! Tiklama ve klavye kisayollari calismaz.\n"
+            "        Sistem Ayarlari -> Gizlilik ve Guvenlik -> Erisilebilirlik "
+            "altindan Terminali acin."
+        )
+
+
 def _kamera_ac(
     cihaz_indeksi: int, genislik: int, yukseklik: int, hedef_fps: int = 60
 ) -> cv2.VideoCapture:
@@ -350,6 +364,7 @@ def main() -> None:
     fps_yumusak = float(hedef_fps)
 
     print("Dinamik El Kontrol Sistemi devrede!")
+    _macos_erisilebilirlik_uyarisi_kontrol_et()
     print("Isaret: Fare + Tik/Surukle | 4 Parmak: Kaydir | Acik Avuc: Durdur")
     if sistem_komut_yoneticisi is not None:
         print("Jest Komutlari ('c'): Orta-Kistir SagTik | Yumruk Medya | Basparmak Ses | Boynuz SS")

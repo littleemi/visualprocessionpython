@@ -25,8 +25,9 @@ Varsayılan olarak saf fare gezinmesiyle çakışmaması için kapalı başlar; 
 | **Başparmak Yukarı** (basılı tutunca tekrarlar) | `ses_ac` | Sistem sesini artırır |
 | **Başparmak Aşağı** (basılı tutunca tekrarlar) | `ses_kis` | Sistem sesini azaltır |
 | **Boynuz (İşaret + Serçe)** | `ekran_goruntusu` | `ekran_goruntuleri/` içine ekran görüntüsü kaydeder |
+| **İki Parmak Dikey Hareket (Barış)** | `kaydir_yukari` / `kaydir_asagi` | Akıcı sayfa kaydırma (scroll) |
 
-*Fare hassasiyeti ve lazer kalibrasyonu `configs/ayarlar.json`, sistem/medya jest eşlemeleri ise `configs/komutlar.json` üzerinden özelleştirilebilir.*
+*Fare hassasiyeti ve lazer kalibrasyonu `configs/ayarlar.json`, sistem/medya jest eşlemeleri ise `configs/komutlar.json` üzerinden özelleştirilebilir (`"kisayol:mod+c"` biçiminde çapraz platform özel klavye kısayolları da desteklenir).*
 
 ## Teknik Mimari ve Optimizasyonlar
 
