@@ -40,6 +40,24 @@ def _macos_ses_degistir(delta: int) -> None:
     subprocess.run(["osascript", "-e", betik], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def kisayol_coz(komut_adi: str, platform: str = sys.platform) -> list[str] | None:
+    if not komut_adi.startswith("kisayol:"):
+        return None
+    ham = komut_adi.removeprefix("kisayol:").strip()
+    if not ham:
+        return None
+
+    tuslar: list[str] = []
+    for parca in ham.split("+"):
+        tus = parca.strip().lower()
+        if not tus:
+            return None
+        if tus in ("mod", "cmd"):
+            tus = "command" if platform == "darwin" else "ctrl"
+        tuslar.append(tus)
+    return tuslar
+
+
 class KomutYurutucu:
     def __init__(
         self,
@@ -85,14 +103,22 @@ class KomutYurutucu:
 
     def calistir(self, komut_adi: str) -> bool:
         aksiyon = self._aksiyonlar.get(komut_adi)
-        if aksiyon is None:
+        if aksiyon is not None:
+            self.gecmis.append(komut_adi)
+            if not self.kuru_calistirma:
+                aksiyon()
+            return True
+
+        tuslar = kisayol_coz(komut_adi, self.platform)
+        if tuslar is None:
             return False
 
         self.gecmis.append(komut_adi)
-        if self.kuru_calistirma:
-            return True
-
-        aksiyon()
+        if not self.kuru_calistirma:
+            if len(tuslar) == 1:
+                self._gui().press(tuslar[0])
+            else:
+                self._gui().hotkey(*tuslar)
         return True
 
     def kaydir(self, miktar: int) -> None:

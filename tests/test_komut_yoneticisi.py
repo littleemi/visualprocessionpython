@@ -5,7 +5,7 @@ from pathlib import Path
 
 from src.komutlar.durum_makinesi import JestDurumMakinesi
 from src.komutlar.komut_yoneticisi import KomutYoneticisi, komut_ayari_yukle
-from src.komutlar.komut_yurutucu import KomutYurutucu
+from src.komutlar.komut_yurutucu import KomutYurutucu, kisayol_coz
 from tests.test_jest_tanima import el_olustur
 
 
@@ -60,8 +60,17 @@ class KomutYoneticisiTestleri(unittest.TestCase):
     def test_yurutucu_kuru_calistirma_ve_bilinmeyen_komut(self) -> None:
         yurutucu = KomutYurutucu(kuru_calistirma=True)
         self.assertTrue(yurutucu.calistir("sag_tik"))
+        self.assertTrue(yurutucu.calistir("kisayol:mod+c"))
         self.assertFalse(yurutucu.calistir("olmayan_komut"))
-        self.assertEqual(yurutucu.gecmis, ["sag_tik"])
+        self.assertFalse(yurutucu.calistir("kisayol:"))
+        self.assertEqual(yurutucu.gecmis, ["sag_tik", "kisayol:mod+c"])
+
+    def test_kisayol_coz_platform_donusumu(self) -> None:
+        self.assertEqual(kisayol_coz("kisayol:mod+c", platform="darwin"), ["command", "c"])
+        self.assertEqual(kisayol_coz("kisayol:mod+c", platform="win32"), ["ctrl", "c"])
+        self.assertEqual(kisayol_coz("kisayol:space", platform="darwin"), ["space"])
+        self.assertIsNone(kisayol_coz("sag_tik"))
+        self.assertIsNone(kisayol_coz("kisayol:mod+"))
 
     def test_yonetici_el_pozundan_komut_tetikler(self) -> None:
         ayarlar = {
