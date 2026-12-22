@@ -16,3 +16,6 @@ env/
 # İşletim sistemi kalıntıları
 .DS_Store
 Thumbs.db
+
+# Çalışma anı çıktıları
+ekran_goruntuleri/

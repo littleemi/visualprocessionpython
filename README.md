@@ -1,30 +1,43 @@
 # Visual Procession Python
 
-Kamera görüntüsü üzerinden gerçek zamanlı el takibi (MediaPipe Hands + OpenCV) ile bilgisayar faresini, hassas nişan almayı, sayfa kaydırmayı, tutup taşımayı ve uygulama kısayollarını mod değiştirmeden dinamik olarak kontrol eden Python projesi.
+Kamera görüntüsü üzerinden gerçek zamanlı el takibi (MediaPipe Hands + OpenCV) ile bilgisayar faresini, hassas lazer nişan almayı, sayfa kaydırmayı, tutup taşımayı ve sistem/medya el komutlarını çapraz platformda (Windows / macOS / Linux) kontrol eden Python projesi.
 
 ## El Hareketleri Hızlı Rehberi
+
+### Fare ve Gezinme (`configs/ayarlar.json`)
 
 | Hareket | İşlev |
 | :--- | :--- |
 | **İşaret Parmağı (Lazer İşaretçi)** | Kolu oynatmadan parmağını doğrulttuğun yere (`5 → 8` ışını + One-Euro Filter) imleç doğrudan gider |
-| **Baş Parmak → İşaret Gövdesi (`6–7`)** | Kısa dokun-çek: **Sol Tık** / 2 dokun-çek: **Çift Tık** (3 karelik hedef korumalı `CiftTikCapasi`) |
+| **Baş Parmak → İşaret Gövdesi (`6–7`)** | Kısa dokun-çek: **Sol Tık** / 2 dokun-çek: **Çift Tık** (hedef korumalı `HedefKorumaTamponu`) |
 | **Gövdeye Değdirip Tut (`0.55 sn`)** | **Tutup Taşıma (`TASIYOR`)** — sağ kaydırma çubuğunda otomatik X-kilidi (`CUBUK TASI`) |
 | **4 Parmak Açık (`01111`)** | **Sayfa Kaydırma (`SAYFA KAYDIR`)** — elini aşağı/yukarı oynatarak akıcı scroll |
 | **Açık Avuç (`11111`)** | İmleci anında durdurur (`IMLEC DURDU`) |
-| **Barış (`01100`)** | YouTube açar |
-| **3 Parmak (`01110`)** | Spotify Web açar |
-| **Rock (`01001`)** | Hesap Makinesi açar |
-| **Telefon (`10001`)** | Not Defteri açar |
 
-*Tüm eşikler, hassasiyetler ve hareket → uygulama/site eşleşmeleri `configs/ayarlar.json` dosyasından özelleştirilebilir.*
+### Sistem ve Medya Jest Komutları (`configs/komutlar.json`, `'c'` ile aç/kapa)
+
+Varsayılan olarak saf fare gezinmesiyle çakışmaması için kapalı başlar; çalışma anında **`c`** tuşuyla (veya `configs/komutlar.json` içinde `"aktif": true` yaparak) anında açılabilir:
+
+| Jest | Komut | İşlev |
+| :--- | :--- | :--- |
+| **Orta Parmak + Başparmak Kıstırma** (yüzük/serçe açık) | `sag_tik` | Sağ tık |
+| **Yumruk** | `medya_oynat_duraklat` | Medya oynat / duraklat |
+| **Başparmak Yukarı** (basılı tutunca tekrarlar) | `ses_ac` | Sistem sesini artırır |
+| **Başparmak Aşağı** (basılı tutunca tekrarlar) | `ses_kis` | Sistem sesini azaltır |
+| **Boynuz (İşaret + Serçe)** | `ekran_goruntusu` | `ekran_goruntuleri/` içine ekran görüntüsü kaydeder |
+
+*Fare hassasiyeti ve lazer kalibrasyonu `configs/ayarlar.json`, sistem/medya jest eşlemeleri ise `configs/komutlar.json` üzerinden özelleştirilebilir.*
 
 ## Teknik Mimari ve Optimizasyonlar
 
-- **Performans:** MediaPipe Lite (`model_complexity=0`), DirectShow (`CAP_DSHOW`), tek-geçişli alt-piksel (`float`) landmark çıkarımı ve Windows'ta sıfır gecikmeli Win32 API (`SistemFaresi`).
-- **Kararlılık:** Normalize `0..1` uzayda `OneEuroFiltre`, tek karelik hayalet sıçrama koruması (outlier clamp), 3 karelik `DurumKararlilikFiltresi` ve `CiftTikCapasi` (Windows 4 px çift tık uyumu).
-- **Mühendislik Standartları:** `pyproject.toml` (`ruff` lint/format + `pytest`), `requirements.txt` / `requirements-dev.txt`, GitHub Actions CI ve PR şablonu.
+- **Performans:** Arka plan okuma thread'i (`KareYakalayici`), MediaPipe Lite (`model_complexity=0`, `416px`), DirectShow (`CAP_DSHOW`), tek-geçişli alt-piksel (`float`) landmark çıkarımı ve Windows'ta sıfır gecikmeli Win32 API (`SistemFaresi`).
+- **Kararlılık:** Normalize `0..1` uzayda `OneEuroFiltre`, tek karelik hayalet sıçrama koruması, 4 karelik `DurumKararlilikFiltresi`, `HedefKorumaTamponu` ve `TikVeSurukleKontrolcu`.
+- **Çakışmasız Modüler Ayrım (`src/el_durumu.py` + `src/komutlar/`):** Saf gezinme durum yönetimi (`src/el_durumu.py`: fare / 4 parmak kaydırma / açık avuç duraklatma) ayrı modüldedir; sistem/medya jest paketi (`src/komutlar/`) repoda mevcut olduğunda `src/kamera.py` tarafından tak-çalıştır olarak otomatik bağlanır ve `'c'` tuşuyla açılıp kapatılır.
+- **Mühendislik Standartları:** `pyproject.toml` (`ruff` lint/format + `pytest`), çapraz platform `requirements.txt` / `requirements-dev.txt`, GitHub Actions CI ve PR şablonu.
 
 ## Kurulum
+
+### Windows (PowerShell)
 
 ```powershell
 python -m venv venv
@@ -32,15 +45,33 @@ python -m venv venv
 pip install -r requirements.txt -r requirements-dev.txt
 ```
 
+### macOS / Linux (Terminal)
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+```
+
+> **macOS İzin Notu:** Uygulamanın çalışması için **Sistem Ayarları → Gizlilik ve Güvenlik** altından kullandığınız Terminale/IDE'ye **Kamera** ve **Erişilebilirlik (Accessibility)** izinlerini vermeniz gerekir.
+
 ## Çalıştırma ve Doğrulama
 
 ```powershell
+# Windows:
 .\calistir.bat         # Lint + Testler + Kamera uygulamasini baslatir
 .\calistir.bat test    # Sadece lint ve birim testlerini calistirir
 .\calistir.bat lint    # Sadece ruff lint ve format kontrolu yapar
 ```
 
-Uygulama kısayolları: `p` (Duraklat) · `d` (Çizim/Rehber aç-kapat) · `q` (Çıkış)
+```bash
+# macOS / Linux:
+./calistir.sh          # Lint + Testler + Kamera uygulamasini baslatir
+./calistir.sh test     # Sadece lint ve birim testlerini calistirir
+./calistir.sh lint     # Sadece ruff lint ve format kontrolu yapar
+```
+
+Uygulama kısayolları: `p` (Duraklat) · `c` (Jest komutları aç-kapat) · `d` (Çizim/Rehber aç-kapat) · `q` (Çıkış)
 
 ## Kod Kalitesi ve Testler
 

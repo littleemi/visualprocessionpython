@@ -66,7 +66,7 @@ if /i "%~1"=="test" (
 echo.
 echo ==================================================
 echo [2/2] Kamera uygulamasi baslatiliyor...
-echo Duraklat: 'p'  ^|  Cizim/Rehber: 'd'  ^|  Cikis: 'q'
+echo Duraklat: 'p'  ^|  Jest Komut: 'c'  ^|  Cizim/Rehber: 'd'  ^|  Cikis: 'q'
 echo ==================================================
 "%PYTHON_EXE%" -m src.kamera
 set "EXIT_CODE=%errorlevel%"

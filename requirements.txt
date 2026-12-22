@@ -1,4 +1,11 @@
-opencv-python==5.0.0.93
-mediapipe==0.10.5
-pyautogui==0.9.54
-numpy==2.4.6
+# Windows (mevcut gelistirme ortamiyla uyumlu)
+opencv-python>=4.9; sys_platform == "win32"
+mediapipe>=0.10.5,<0.10.22; sys_platform == "win32"
+numpy>=1.26; sys_platform == "win32"
+
+# macOS ve Linux (CI dahil)
+opencv-python>=4.9,<5; sys_platform != "win32"
+mediapipe>=0.10.9,<0.10.22; sys_platform != "win32"
+numpy>=1.26,<2; sys_platform != "win32"
+
+pyautogui>=0.9.54
